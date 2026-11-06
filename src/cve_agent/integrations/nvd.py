@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 import json
 import logging
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -61,6 +62,20 @@ class NVDClient:
         descriptions = cve.get("descriptions", [])
         description = next((x.get("value", "") for x in descriptions if x.get("lang") == "en"), descriptions[0].get("value", "") if descriptions else "")
         references = tuple(Reference(x.get("url", ""), x.get("source"), tuple(x.get("tags", []))) for x in cve.get("references", []) if x.get("url"))
-        record = CVERecord(returned_cve_id, description, references, {"published": cve.get("published"), "last_modified": cve.get("lastModified"), "source_identifier": cve.get("sourceIdentifier")})
+        record = CVERecord(returned_cve_id, description, references, {"published": cve.get("published"), "last_modified": cve.get("lastModified"), "source_identifier": cve.get("sourceIdentifier"), "nvd_cwe_ids": _cwe_ids(cve.get("weaknesses", []))})
         logger.info("[%s] NVD request finished description_chars=%d references=%d", cve_id, len(description), len(references))
         return record
+
+
+def _cwe_ids(weaknesses: Any) -> list[str]:
+    identifiers: set[int] = set()
+    for weakness in weaknesses if isinstance(weaknesses, list) else []:
+        if not isinstance(weakness, dict):
+            continue
+        descriptions = weakness.get("description", [])
+        for entry in descriptions if isinstance(descriptions, list) else []:
+            value = entry.get("value") if isinstance(entry, dict) else None
+            match = re.fullmatch(r"CWE-([0-9]+)", value.strip(), re.IGNORECASE) if isinstance(value, str) else None
+            if match and int(match[1]) > 0:
+                identifiers.add(int(match[1]))
+    return [f"CWE-{identifier}" for identifier in sorted(identifiers)]

@@ -157,6 +157,7 @@ class ExhaustiveTaxonomyScanner:
     ) -> list[LabelClassification]:
         selected_evidence = profile_evidence(state)
         payload = {
+            **({"nvd_cwe_context": cve.metadata["nvd_cwe_context"]} if "nvd_cwe_context" in cve.metadata else {}),
             "vulnerability_profile": {
                 "cve_id": cve.cve_id,
                 "information_status": state.research_information_status,

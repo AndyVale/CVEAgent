@@ -15,6 +15,7 @@ from cve_agent.core.config import Settings, non_secret_settings
 from cve_agent.core.ports import AnalysisHistory, AnalysisWriter, CVESource, Classifier, WebSource
 from cve_agent.core.sources import SearchResult
 from cve_agent.integrations.nvd import NVDClient
+from cve_agent.integrations.cwe import CWECatalogue
 from cve_agent.integrations.tavily import TavilySearchProvider
 from cve_agent.integrations.web import WebClient
 from cve_agent.integrations.web_policy import PublicWebUrlPolicy
@@ -45,6 +46,7 @@ def create_application(
         cve_source or NVDClient(settings),
         active_classifier,
         database or Database(settings.database),
+        cwe_resolver=CWECatalogue(settings).resolve,
         run_metadata={"model": settings.model, "settings": non_secret_settings(settings)},
     )
     return ClassificationApplication(pipeline, close_resources=close_resources)

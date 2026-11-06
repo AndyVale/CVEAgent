@@ -2,8 +2,8 @@
 
 CVEAgent investigates CVEs and performs evidence-backed, multi-label classification against
 an arbitrary taxonomy supplied by the user. CWE is supported as one possible taxonomy, but
-the implementation contains no CWE-specific classification rules and does not use NVD's
-weakness assignments.
+the implementation contains no CWE-specific classification rules. NVD's recorded weakness
+associations are supporting context, independent of the supplied target taxonomy.
 
 ## Setup
 
@@ -548,3 +548,25 @@ GUI browser code is split into CSP-compatible request, polling, history, configu
 rendering and orchestration assets, loaded directly without a framework or build step. Executable
 behavior checks use Node’s built-in test runner without npm dependencies:
 `node --test tests/gui/*.test.cjs`.
+
+### Recorded NVD CWE context
+
+NVD weakness identifiers are normalized to `CWE-<positive integer>`, deduplicated, and
+ordered numerically. Placeholder assignments (`NVD-CWE-noinfo`, `NVD-CWE-Other`) and
+malformed identifiers are excluded. Names and descriptions come from the authoritative
+[MITRE CWE REST catalogue](https://github.com/CWE-CAPEC/REST-API-wg/blob/main/Quick%20Start.md),
+never from the model or the custom target taxonomy. Successful lookups are reused in memory
+for the application lifetime; requests reuse the configured NVD timeout and bounded retry policy.
+
+Application code formats a deterministic context block for investigation and every downstream
+classification/routing request. Its complete serialized content participates in the existing
+request token estimation and admission limits; oversized requests can exhaust the budget.
+NVD association provenance and catalogue definition URLs are separate fields. The context
+is persisted in investigation tool history, separately from exact vulnerability evidence.
+A definition alone never establishes that the CVE exhibits that weakness. Research remains
+independent of the target taxonomy; classification still needs vulnerability-specific evidence.
+
+No valid assignments produces an explicit absence message without catalogue requests. Unknown
+IDs or incomplete definitions retain the ID with `unresolved` status. Network, malformed-response,
+or service failures retain the ID with `retrieval_failed` status and do not stop investigation.
+Missing names and descriptions are never invented. Failed lookups are not cached.

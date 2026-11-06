@@ -1,6 +1,7 @@
 from dataclasses import replace
 from types import SimpleNamespace
 import json
+import pytest
 
 from cve_agent.application.coordinator import ClassificationCoordinator
 from cve_agent.application.pipeline import Pipeline
@@ -244,3 +245,46 @@ def test_hierarchical_fixture_pipeline_persists_strategy_routing_and_exact_cover
     route = next(entry for entry in scratchpad["tool_history"] if entry["tool"] == "route_taxonomy_level")
     assert route["decisions"][0]["decision"] == "supported"
     assert route["decisions"][0]["confidence"] == 0.95
+
+
+@pytest.mark.parametrize("hybrid", [False, True])
+def test_recorded_cwe_context_reaches_research_classification_and_storage(tmp_path, hybrid):
+    class Source:
+        def get_cve(self, cve_id):
+            return CVERecord(cve_id, 'Unchecked buffer copy.', metadata={'nvd_cwe_ids': ['CWE-79']})
+
+    class Client(HierarchicalFixtureClient if hybrid else FixtureClient):
+        def __init__(self):
+            super().__init__()
+            self.contexts = []
+
+        def create(self, **request):
+            payload = json.loads(request['messages'][1]['content'])
+            if 'tools' in request:
+                context = payload['cve']['metadata']['nvd_cwe_context']
+            else:
+                context = payload['nvd_cwe_context']
+                assert all(item['source_type'] != 'cwe_definition' for item in payload['evidence'])
+            self.contexts.append(context)
+            return super().create(**request)
+
+    configured = settings(tmp_path)
+    if hybrid:
+        configured = replace(configured, classification_strategy=ClassificationStrategy.HYBRID, token_budget=100_000)
+    client = Client()
+    taxonomy = Taxonomy((TaxonomyLabel('CWE-120', 'Custom copy label', 'Custom definition.'),))
+    if hybrid:
+        taxonomy = Taxonomy((TaxonomyLabel('MEMORY', 'Memory', 'Memory weakness.'), TaxonomyLabel('BUFFER', 'Copy', 'Unchecked copy.', 'MEMORY')))
+    result = Pipeline(
+        Source(), ClassificationCoordinator(configured, FixtureWeb('Unchecked buffer copy.'), client),
+        Database(configured.database),
+        cwe_resolver=lambda _: {'status': 'resolved', 'name': 'Catalogue name', 'description': 'Catalogue definition.', 'definition_source': 'https://cwe-api.mitre.org/api/v1/cwe/weakness/79'},
+    ).run(['CVE-2024-1234'], taxonomy)[0]
+    assert result.status == 'classified'
+    assert len(client.contexts) >= 2
+    assert all(context == client.contexts[0] for context in client.contexts)
+    assert client.contexts[0]['entries'][0]['id'] == 'CWE-79'
+    persisted = AnalysisRepository(configured.database).get_analysis(f'{result.operational["run_id"]}:0')
+    event = next(item for item in persisted.scratchpad['tool_history'] if item['tool'] == 'nvd_cwe_context')
+    assert event['entries'] == client.contexts[0]['entries']
+    assert {item['source_type'] for item in persisted.scratchpad['evidence']} == {'nvd_description', 'web'}

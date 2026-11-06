@@ -88,3 +88,15 @@ def test_nvd_network_timeout_exhausts_bounded_retries(monkeypatch):
 
     assert attempts == [5, 5, 5]
     assert sleeps == [0.2, 0.4]
+
+
+def test_nvd_cwe_normalization_deduplication_and_placeholders(monkeypatch):
+    values = [' cwe-079 ', 'CWE-79', 'CWE-120', 'NVD-CWE-noinfo', 'NVD-CWE-Other', 'CWE-0', 'CWE--1', 'CWE-79 extra', None]
+    monkeypatch.setattr(adapters, '_request_json', lambda *args: {'vulnerabilities': [{'cve': {
+        'id': 'CVE-2024-12345', 'weaknesses': [
+            {'description': [{'value': value} for value in values]},
+            {'description': [{'value': 'CWE-120'}]}, None, {'description': None},
+        ],
+    }}]})
+    record = NVDClient(load_settings('config.example.toml')).get_cve('CVE-2024-12345')
+    assert record.metadata['nvd_cwe_ids'] == ['CWE-79', 'CWE-120']

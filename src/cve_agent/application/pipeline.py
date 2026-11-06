@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from typing import Any
+from collections.abc import Callable
 import logging
+from dataclasses import replace
+
+from cve_agent.application.cwe_context import build_cwe_context
 
 from cve_agent.core.errors import PersistenceError
 from cve_agent.core.investigation import InvestigationState
@@ -16,7 +20,8 @@ logger = logging.getLogger("cve_agent.pipeline")
 
 
 class Pipeline:
-    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, run_metadata: dict[str, Any] | None = None):
+    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, run_metadata: dict[str, Any] | None = None, cwe_resolver: Callable[[str], dict[str, str]] | None = None):
+        self.cwe_resolver = cwe_resolver or (lambda _identifier: {"status": "unresolved"})
         self.cve_source = cve_source
         self.classifier = classifier
         self.database = database
@@ -73,6 +78,9 @@ class Pipeline:
                     )
                     try:
                         cve = self.cve_source.get_cve(cve_id)
+                        if "nvd_cwe_ids" in cve.metadata:
+                            cwe_context = build_cwe_context(cve, self.cwe_resolver)
+                            cve = replace(cve, metadata={**cve.metadata, "nvd_cwe_context": cwe_context})
                         logger.info("[%s] NVD evidence initialized description_chars=%d references=%d", cve_id, len(cve.description), len(cve.references))
                         state.facts.append(cve.description)
                         if cve.description.strip():
@@ -84,6 +92,8 @@ class Pipeline:
                                 verification="exact",
                             ))
                         state.tool_history.append({"tool": "get_cve", "status": "success", "source": "NVD", "reference_count": len(cve.references)})
+                        if "nvd_cwe_context" in cve.metadata:
+                            state.tool_history.append({"tool": "nvd_cwe_context", **cve.metadata["nvd_cwe_context"]})
                         db.save_investigation(run_id, input_position, cve_id, "investigating", state)
 
                         def checkpoint() -> None:

@@ -1,5 +1,27 @@
 # Coding-agent notes
 
+## Recorded NVD CWE context (2026-11-06)
+
+- Completed the requested single logical change on `main`: retain normalized, numerically sorted,
+  deduplicated NVD CWE IDs; resolve names/descriptions through MITRE's CWE REST catalogue.
+- Application composition injects the resolver. Successful definitions are reused in memory;
+  catalogue access reuses the existing bounded JSON HTTP retry helper and NVD timeout/retry settings.
+- Deterministic application formatting separates NVD association URLs from catalogue definition URLs.
+  Context is research metadata and a persisted tool-history event, never exact vulnerability evidence.
+  Both exhaustive classification and hybrid routing receive the same context independently of findings.
+- Existing serialized-request token estimation/admission includes all added context. Static preflight
+  remains an estimate; large contexts may cause the normal request budget rejection.
+- Missing assignments are explicit; unresolved/incomplete definitions and retrieval failures retain
+  identifiers with status, without invented definitions. Legacy injected sources lacking NVD metadata
+  keep their existing request shape. Frozen contract fixtures are unchanged.
+- Validation: full offline Python suite, including architecture and integration, passed (359 tests);
+  `git diff --check` passed. Added deterministic normalization, formatting, catalogue failure/reuse,
+  provenance, research-token-estimation, persistence and exhaustive/hybrid propagation tests.
+- No live model or live catalogue request was used for validation. Catalogue API shape was checked
+  against MITRE's published OpenAPI/Quick Start. Definitions refresh with each application instance;
+  there is no persistent catalogue cache or version pin. No further implementation work remains.
+- User explicitly authorized creating one commit for this task.
+
 ## Review findings remediation (2026-09-16)
 
 - Implemented public-page IP pinning for every fetch/redirect hop. The application-owned fetch
