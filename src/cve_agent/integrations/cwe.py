@@ -18,7 +18,7 @@ class CWECatalogue:
         url = f"https://cwe-api.mitre.org/api/v1/cwe/weakness/{identifier[4:]}"
         result = {"definition_source": url, "status": "unresolved"}
         try:
-            payload = _request_json(url, self.settings.nvd_timeout, self.settings.nvd_retry_count)
+            payload = _request_json(url, self.settings.nvd_timeout, self.settings.nvd_retry_count, service="CWE catalogue")
             if not isinstance(payload, dict) or not isinstance(payload.get("Weaknesses"), list):
                 raise ValueError("invalid CWE catalogue response")
             for entry in payload["Weaknesses"]:

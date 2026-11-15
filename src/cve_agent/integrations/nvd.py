@@ -5,6 +5,8 @@ import json
 import logging
 import re
 import time
+import threading
+from email.utils import parsedate_to_datetime
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -17,8 +19,51 @@ from cve_agent.core.sources import CVERecord, Reference
 logger = logging.getLogger("cve_agent.adapters")
 
 
-def _request_json(url: str, timeout: float, retries: int, headers: dict[str, str] | None = None) -> Any:
+class _NVDRequestGate:
+    """Share request spacing and server cooldown across clients in this process."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._next_request = 0.0
+
+    def wait(self) -> None:
+        with self._lock:
+            remaining = self._next_request - time.monotonic()
+            if remaining > 60:
+                raise TimeoutError(f"NVD cooldown active; try again in {remaining:.0f} seconds")
+            if remaining > 0:
+                logger.info("waiting %.1fs before next NVD request", remaining)
+                time.sleep(remaining)
+            self._next_request = time.monotonic() + 6.1
+
+    def defer(self, seconds: float) -> None:
+        with self._lock:
+            self._next_request = max(self._next_request, time.monotonic() + seconds)
+
+
+_nvd_request_gate = _NVDRequestGate()
+
+
+def _retry_delay(exc: BaseException, attempt: int) -> float:
+    status = exc.code if isinstance(exc, urllib.error.HTTPError) else None
+    delay = 30.0 if status == 429 else min(60.0, 0.2 * (2 ** min(attempt, 9)))
+    value = exc.headers.get("Retry-After") if isinstance(exc, urllib.error.HTTPError) and exc.headers else None
+    if value:
+        try:
+            seconds = float(value) if value.strip().isdigit() else parsedate_to_datetime(value).timestamp() - time.time()
+            delay = max(delay, seconds)
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return delay
+
+
+def _request_json(
+    url: str, timeout: float, retries: int, headers: dict[str, str] | None = None,
+    *, request_gate: _NVDRequestGate | None = None, service: str = "NVD",
+) -> Any:
     for attempt in range(retries + 1):
+        if request_gate is not None:
+            request_gate.wait()
         try:
             request = urllib.request.Request(url, headers=headers or {})
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -26,18 +71,19 @@ def _request_json(url: str, timeout: float, retries: int, headers: dict[str, str
         except (TimeoutError, urllib.error.URLError) as exc:
             status = exc.code if isinstance(exc, urllib.error.HTTPError) else None
             retryable = status is None or status in {408, 425, 429} or status >= 500
-            retrying = retryable and attempt < retries
+            delay = _retry_delay(exc, attempt) if retryable else 0.0
+            # Retain server cooldown even when this CVE has no retries left.
+            if request_gate is not None and status in {429, 503}:
+                request_gate.defer(delay)
+            retrying = retryable and attempt < retries and delay <= 60
             logger.warning(
-                "NVD request failed attempt=%d/%d retrying=%s error_type=%s status=%s",
-                attempt + 1,
-                retries + 1,
-                retrying,
-                type(exc).__name__,
-                status,
+                "%s request failed attempt=%d/%d retrying=%s error_type=%s status=%s retry_delay_seconds=%.1f",
+                service, attempt + 1, retries + 1, retrying, type(exc).__name__, status,
+                delay if retrying else 0.0,
             )
             if not retrying:
                 raise
-            time.sleep(0.2 * (2**attempt))
+            time.sleep(delay)
 
 
 class NVDClient:
@@ -48,7 +94,7 @@ class NVDClient:
         cve_id = normalize_cve_id(cve_id)
         logger.info("[%s] NVD request started", cve_id)
         url = f"{self.settings.nvd_base_url}?{urllib.parse.urlencode({'cveId': cve_id})}"
-        payload = _request_json(url, self.settings.nvd_timeout, self.settings.nvd_retry_count)
+        payload = _request_json(url, self.settings.nvd_timeout, self.settings.nvd_retry_count, request_gate=_nvd_request_gate)
         vulnerabilities = payload.get("vulnerabilities", [])
         if not vulnerabilities:
             raise LookupError(f"CVE not found: {cve_id}")

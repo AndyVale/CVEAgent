@@ -1,5 +1,28 @@
 # Coding-agent notes
 
+## NVD execution failures (2026-11-15)
+
+- User supplied NVD 503/429 tracebacks for CVE-2021-44026 and CVE-2016-9079, plus
+  repeated 429 warnings for CVE-2020-7961. Failures occur in NVD initialization before LLM work.
+  External service unavailability/throttling is established; exact remote outage cause is unknown.
+- Local aggravators: no pacing, 0.2/0.4-second retries, no Retry-After handling, and immediate
+  progression to the next CVE after throttling. Implemented process-wide 6.1-second NVD spacing
+  including retries, 30-second minimum 429 cooldown, Retry-After seconds/date handling, and shared
+  NVD 429/503 cooldown across exhausted attempts/clients. Server waits above 60 seconds fail
+  without early retry or long blocking sleep. Permanent errors still fail immediately.
+- CWE uses the shared HTTP helper but no NVD gate; its errors now identify the catalogue service.
+  No dependencies, runtime prompts, credentials, configuration keys or fixture changes added.
+- Validation: focused integrations/application/architecture/pipeline suite passed (107 tests).
+  Full offline Python suite: 360 passed, 7 failed, all from existing hybrid taxonomy parent `h`
+  for OutOfBoundsWrite (six evaluation tests and one planning test). No tests weakened and no
+  unrelated fixtures repaired. `git diff --check` passed; no live NVD/model calls were made.
+- Existing user changes in README/notes, hybrid fixture pair, security_tasks and tmp.txt preserved.
+  User approved committing the NVD fix on 2026-11-15. Commit:
+  `fix(nvd): pace requests and respect rate-limit cooldowns`.
+- Remaining external limitations: service outages and throttling from other processes/shared IPs
+  cannot be eliminated locally. Failed CVEs need rerunning after recovery; no NVD API-key support
+  or persistent NVD response cache was added. Review the unrelated invalid hybrid parent separately.
+
 ## Recorded NVD CWE context (2026-11-06)
 
 - Completed the requested single logical change on `main`: retain normalized, numerically sorted,

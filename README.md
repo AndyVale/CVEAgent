@@ -466,6 +466,17 @@ source data rather than agent instructions. Verbose logs include a safe URL and 
 when a search candidate or fetch is rejected. NVD retries only transient HTTP errors, timeouts,
 and network failures; permanent HTTP errors fail immediately.
 
+NVD requests (including retries) are spaced at least 6.1 seconds apart across clients in
+one process. HTTP 429 responses trigger a cooldown of at least 30 seconds; valid `Retry-After`
+seconds or dates can extend retry waits for transient failures. NVD 429/503 cooldowns survive
+exhausted retries so the next CVE does not immediately hit the same service. A server-requested
+wait above 60 seconds fails the current CVE without retrying early; later CVEs also fail quickly
+while more than 60 seconds of that cooldown remain. Retries still obey `[nvd].retry_count`.
+Persistent NVD outages can therefore still fail CVEs before any LLM call. Independent processes
+or other users behind the same public IP can still cause shared-service throttling.
+The current NVD adapter does not send an NVD API key; `API_KEY` authenticates the LLM only.
+CWE catalogue failure logs identify that service separately from NVD.
+
 Searches and fetched documents are cached under `[web].cache_dir`. The cache has no automatic
 expiry. Writes replace entries atomically. Malformed JSON or invalid cache structures are
 refetched and replaced after successful retrieval; filesystem access errors and unsafe URLs
