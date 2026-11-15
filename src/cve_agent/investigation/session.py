@@ -10,6 +10,7 @@ from cve_agent.investigation.provenance import ResearchProvenanceRecorder
 @dataclass
 class ResearchSession:
     documents: dict[str, Document] = field(default_factory=dict)
+    excluded_sources: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)
     searches: int = 0
     fetches: int = 0
     turns: int = 0

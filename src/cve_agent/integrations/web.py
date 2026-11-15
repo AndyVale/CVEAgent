@@ -9,6 +9,7 @@ import httpx
 import trafilatura
 
 from cve_agent.core.config import Settings
+from cve_agent.core.retrieval import FetchFailure
 from cve_agent.core.sources import Document, SearchResult
 from cve_agent.integrations.http import HttpClientSession
 from cve_agent.integrations.content import _ensure_usable_document_content, _is_text_content_type
@@ -46,6 +47,23 @@ class WebClient:
         return self.searcher(query)
 
     def fetch(self, url: str) -> Document:
+        try:
+            return self._fetch(url)
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            failed_url = exc.request.extensions.get("source_url", url)
+            category = "rate_limited" if status == 429 else "server_error" if status >= 500 else "access_denied" if status in {401, 403} else "request_error"
+            scope = "origin" if status == 429 or status >= 500 else "url"
+            raise FetchFailure(category, f"HTTP {status} retrieving source", url=failed_url, http_status=status, scope=scope) from exc
+        except httpx.RequestError as exc:
+            try:
+                failed_url = exc.request.extensions.get("source_url", url)
+            except RuntimeError:
+                failed_url = url
+            category = "timeout" if isinstance(exc, httpx.TimeoutException) else "network_error"
+            raise FetchFailure(category, f"source retrieval failed ({type(exc).__name__})", url=failed_url, scope="origin") from exc
+
+    def _fetch(self, url: str) -> Document:
         for attempt in range(self.settings.web_retry_count + 1):
             try:
                 logger.info("fetch attempt=%d/%d url=%s", attempt + 1, self.settings.web_retry_count + 1, safe_url(url))
@@ -65,6 +83,7 @@ class WebClient:
                 if attempt >= self.settings.web_retry_count:
                     raise
                 time.sleep(0.2 * (2**attempt))
+        _ensure_usable_document_content(raw_response, url=response_url)
         extraction_url = safe_url(response_url)
         extracted = trafilatura.extract(
             raw_response,
@@ -75,7 +94,7 @@ class WebClient:
         extraction_method = "trafilatura" if extracted and extracted.strip() else "raw_fallback"
         extracted_content = extracted if extraction_method == "trafilatura" else raw_response
         content = extracted_content[: self.settings.max_document_chars]
-        _ensure_usable_document_content(content)
+        _ensure_usable_document_content(content, url=response_url)
         logger.info(
             "fetch extracted url=%s input_chars=%d output_chars=%d extraction_method=%s",
             safe_url(url),
@@ -114,7 +133,7 @@ class WebClient:
                 "GET",
                 pinned_url,
                 headers={"Host": logical_url.netloc.decode("ascii")},
-                extensions={"sni_hostname": logical_url.host},
+                extensions={"sni_hostname": logical_url.host, "source_url": str(logical_url)},
                 follow_redirects=False,
             ) as response:
                 response_url = str(logical_url)
@@ -125,13 +144,13 @@ class WebClient:
                 response.raise_for_status()
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                 if content_type and not _is_text_content_type(content_type):
-                    raise ValueError(f"unsupported content type: {content_type}")
+                    raise FetchFailure("unsupported_content", f"unsupported content type: {content_type}", url=response_url)
                 chunks: list[bytes] = []
                 size = 0
                 for chunk in response.iter_bytes():
                     size += len(chunk)
                     if size > self.settings.max_download_bytes:
-                        raise ValueError(f"response exceeds max_download_bytes={self.settings.max_download_bytes}")
+                        raise FetchFailure("download_limit", f"response exceeds max_download_bytes={self.settings.max_download_bytes}", url=response_url)
                     chunks.append(chunk)
                 return (
                     b"".join(chunks),

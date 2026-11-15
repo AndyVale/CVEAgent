@@ -38,6 +38,7 @@ def build_research_context(
     references = select_reference_candidates(cve.references)
     return {
         "cve": _cve_context(cve, references),
+        **({"source_exclusions": _source_exclusions(state)} if _source_exclusions(state) else {}),
         "recorded_evidence": [asdict(item) for item in state.evidence],
         "tool_history": state.tool_history,
         "available_documents": _available_documents(documents),
@@ -91,11 +92,13 @@ class _ResearchContextSerializer:
             max_searches,
             max_fetches,
         ))
+        exclusions = _source_exclusions(state)
         return (
             '{"cve":' + self._cve_json
             + ',"recorded_evidence":' + _json_array(self._evidence_json)
             + ',"tool_history":' + _json_array(self._history_json[:visible_history])
             + ',"available_documents":' + self._documents_json
+            + (',"source_exclusions":' + _json_dumps(exclusions) if exclusions else "")
             + ',"investigation_budget":' + budget_json
             + "}"
         )
@@ -224,3 +227,12 @@ def _reference_priority(reference: Reference) -> int:
         for tag in reference.tags
     )
     return min(priorities, default=len(_REFERENCE_TAG_PRIORITY))
+
+
+def _source_exclusions(state: InvestigationState) -> list[dict[str, Any]]:
+    unique = {}
+    for event in state.tool_history:
+        failure = event.get("failure")
+        if isinstance(failure, dict):
+            unique[(failure["scope"], failure["url"])] = failure
+    return list(unique.values())

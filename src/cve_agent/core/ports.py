@@ -17,7 +17,9 @@ class CVESource(Protocol):
 
 class WebSource(Protocol):
     def search(self, query: str) -> list[SearchResult]: ...
-    def fetch(self, url: str) -> Document: ...
+    def fetch(self, url: str) -> Document:
+        """Return usable content; adapters describe source failures with FetchFailure."""
+        ...
 
 
 class Classifier(Protocol):

@@ -3,6 +3,9 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Any
 import json
+from urllib.parse import urlsplit
+
+from cve_agent.core.retrieval import FetchFailure
 
 from cve_agent.core.config import Settings
 from cve_agent.core.investigation import InvestigationState
@@ -27,6 +30,10 @@ class ResearchToolExecutor:
         self.web_source = web_source
 
     def execute(self, name: str, arguments: dict[str, Any], state: InvestigationState, session: ResearchSession) -> dict[str, Any]:
+        if name == "fetch":
+            failure = self._excluded(str(arguments.get("url", "")), session)
+            if failure and self._existing_document(str(arguments.get("url", "")), session.documents) is None:
+                return {"error": "this URL was already attempted or its origin is excluded for this investigation", "failure": failure, "suppressed": True, "instruction": failure["guidance"]}
         key = (name, json.dumps(arguments, sort_keys=True))
         if name == "record_evidence" and arguments.get("document_id") not in session.documents:
             return self._record_evidence(arguments, state, session.documents)
@@ -80,7 +87,44 @@ class ResearchToolExecutor:
                 "promoted_evidence": result.get("promoted_evidence", 0),
                 "evidence_issues": result.get("evidence_issues", []),
             })
+        if "failure" in result:
+            event["failure"] = result["failure"]
+            event["suppressed"] = result.get("suppressed", False)
+        if "excluded_results_omitted" in result:
+            event["excluded_results_omitted"] = result["excluded_results_omitted"]
         return event
+
+    @staticmethod
+    def _origin(url: str) -> str:
+        parsed = urlsplit(url)
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+        return f"{parsed.scheme.lower()}://{parsed.hostname}:{port}"
+
+    def _excluded(self, url: str, session: ResearchSession) -> dict[str, Any] | None:
+        try:
+            return session.excluded_sources.get(("url", normalize_url(url))) or session.excluded_sources.get(("origin", self._origin(url)))
+        except ValueError:
+            return None
+
+    def _exclude_failure(self, exc: Exception, url: str, session: ResearchSession) -> dict[str, Any]:
+        category = exc.category if isinstance(exc, FetchFailure) else "retrieval_error"
+        scope = exc.scope if isinstance(exc, FetchFailure) else "url"
+        failed_url = (exc.url or url) if isinstance(exc, FetchFailure) else url
+        status = exc.http_status if isinstance(exc, FetchFailure) else None
+        guidance = (
+            "This origin is unavailable for the remainder of this CVE investigation. Choose another origin."
+            if scope == "origin" else
+            "Discard this response and do not fetch this URL again. A corrected URL or another source may be used."
+        )
+        failure = {"category": category, "http_status": status, "scope": scope, "url": failed_url, "guidance": guidance}
+        try:
+            target = self._origin(failed_url) if scope == "origin" else normalize_url(failed_url)
+            session.excluded_sources[(scope, target)] = failure
+            # Preserve the requested alias when a redirect leads to a failed destination.
+            session.excluded_sources[("url", normalize_url(url))] = failure
+        except ValueError:
+            pass
+        return failure
 
     def _search(self, arguments: dict[str, Any], session: ResearchSession) -> dict[str, Any]:
         if session.searches >= self.settings.max_search_calls:
@@ -91,16 +135,21 @@ class ResearchToolExecutor:
             results = self.web_source.search(query)
         except Exception as exc:
             return {"error": self._tool_error("search", exc)}
+        eligible_results = [item for item in results if self._excluded(item.url, session) is None]
+        excluded = len(results) - len(eligible_results)
         novel_results = [
-            item for item in results
+            item for item in eligible_results
             if self._existing_document(item.url, session.documents) is None
         ]
-        omitted = len(results) - len(novel_results)
+        omitted = len(eligible_results) - len(novel_results)
         result: dict[str, Any] = {"results": [asdict(item) for item in novel_results[:10]]}
+        if excluded:
+            result["excluded_results_omitted"] = excluded
+            result["instruction"] = "Unavailable sources were omitted. Choose another source; consult source_exclusions in context."
         if omitted:
             result["available_results_omitted"] = omitted
-            result["instruction"] = (
-                "Search results whose requested or resolved URLs are already available were omitted. "
+            result["instruction"] = result.get("instruction", "") + (
+                " Search results whose requested or resolved URLs are already available were omitted. "
                 "Use available_documents to redisplay one intentionally."
             )
         return result
@@ -131,7 +180,8 @@ class ResearchToolExecutor:
         try:
             document = self.web_source.fetch(url)
         except Exception as exc:
-            return {"error": self._tool_error("fetch", exc), "url": url}
+            failure = self._exclude_failure(exc, url, session)
+            return {"error": self._tool_error("fetch", exc), "url": url, "failure": failure, "instruction": failure["guidance"]}
         session.documents[document.document_id or url] = document
         if document.url not in state.visited_urls:
             state.visited_urls.append(document.url)

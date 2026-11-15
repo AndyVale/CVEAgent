@@ -1,5 +1,38 @@
 # Coding-agent notes
 
+## Source rejection phase 1 (2026-11-15)
+
+- Implemented the approved first phase only: provider-neutral typed fetch failures, conservative
+  challenge/application-shell checks before extraction/cache, and checks on cache hits. Rejected
+  cache entries are removed without immediately refetching; a later CVE may try the URL again.
+- HTTP 429/5xx and exhausted timeout/network failures exclude the failed logical origin for the
+  current session; other HTTP errors/content failures exclude URLs and known redirect aliases.
+  Search filters exclusions; suppressed fetches spend no network/fetch quota. Existing good
+  documents remain redisplayable. Context and persisted tool history include structured failures.
+- Ignored local config.toml preview is 40,000 characters; document ceiling remains 100,000.
+  No prompts, classification response contracts, fixture meanings or dependencies changed.
+- Offline checks: 215 focused tests passed (integrations/investigation/cache/application/
+  architecture/pipeline). Full suite: 391 passed, 7 pre-existing failures from hybrid parent `h`
+  for OutOfBoundsWrite. Frozen refactor contracts and whitespace checks pass.
+- One isolated six-CVE live run completed, with original database/cache preserved. Artifacts are
+  ignored under `.data/phase1-validation-20261115/`: run.sqlite3 (run 1), execution.log, settings,
+  manifest, results, evaluation, and validation-summary.json with per-case baseline comparison.
+  Four classified, one failed on Gemini free-tier 15 RPM quota, one partial from invalid router IDs.
+  Local LLM minimum interval was 0; no repeated run was attempted. Six-case micro F1 0.524→0.444;
+  precision 0.688→0.800 and recall 0.423→0.308. No aggregate improvement is claimed.
+- Live CVE-2020-1027 rejected an application shell, bot challenge and rate-limited source; two
+  searches across the run filtered excluded results. Original cached Packet Storm/Qualcomm
+  responses also fail offline replay checks. Prompts remain a separate next-phase concern.
+- Live process loaded the initial phase-1 code. Subsequent small refinements (bad-cache eviction,
+  preserving good-document redisplay, conservative short-page detection and 408/425 URL scope)
+  are validated deterministically, not by a repeated network run. Failed-case token usage is
+  recovered from the sanitized trace; rejected requests may have unreported provider usage.
+- Credentials entered the live process through no-echo input, not files/commands; artifact checks
+  found no credential prefixes. The helper scripts contain no credential values.
+- User authorized the focused commit: `fix(web): reject unusable sources and track exclusions`.
+  Existing security-task fixture/docs and hybrid edits stay uncommitted. PDF support is deferred.
+- Remaining: review these findings before phase 2 prompt changes or phase 3 omission diagnostics.
+
 ## NVD execution failures (2026-11-15)
 
 - User supplied NVD 503/429 tracebacks for CVE-2021-44026 and CVE-2016-9079, plus

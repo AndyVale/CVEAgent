@@ -477,6 +477,23 @@ or other users behind the same public IP can still cause shared-service throttli
 The current NVD adapter does not send an NVD API key; `API_KEY` authenticates the LLM only.
 CWE catalogue failure logs identify that service separately from NVD.
 
+Fetch failures expose a category, HTTP status when available, failed logical URL, exclusion
+scope and guidance. Recognizable bot challenges and empty JavaScript application shells are
+rejected before extraction or caching, and existing cache entries are checked again before use.
+Rejected cached responses are removed without an immediate retry, allowing a later investigation
+to retrieve the URL afresh.
+Detection is conservative: mentioning CAPTCHA or bot challenges in a substantive article does
+not itself reject the article. PDF retrieval remains unsupported.
+
+After bounded retries, 5xx responses, timeouts, connection failures and HTTP 429 exclude the
+failed origin (scheme, hostname and effective port) for the rest of the current CVE investigation.
+Other 4xx failures exclude only the requested URL; corrected URLs and other pages remain eligible.
+Redirect failures retain the logical destination URL and exclude the original requested alias too.
+Subsequent searches omit excluded sources, and attempted fetches of known excluded sources perform
+no network request and consume no additional fetch quota. The model receives `source_exclusions`
+in its research context, with the same structured failures preserved in investigation history.
+Exclusions reset for each CVE and do not permanently blacklist an origin.
+
 Searches and fetched documents are cached under `[web].cache_dir`. The cache has no automatic
 expiry. Writes replace entries atomically. Malformed JSON or invalid cache structures are
 refetched and replaced after successful retrieval; filesystem access errors and unsafe URLs

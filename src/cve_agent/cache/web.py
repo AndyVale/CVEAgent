@@ -7,6 +7,7 @@ import logging
 
 from cve_agent.cache.disk import JsonDiskCache
 from cve_agent.core.ports import WebSource
+from cve_agent.core.retrieval import FetchFailure
 from cve_agent.core.sources import Document, SearchResult
 from cve_agent.integrations.content import _ensure_usable_document_content
 from cve_agent.integrations.web_policy import PublicWebUrlPolicy
@@ -72,10 +73,17 @@ class CachedWebClient:
                 logger.warning("invalid document cache entry; fetching fresh document")
             else:
                 validate_document_urls(document, self.url_policy)
-                _ensure_usable_document_content(document.content)
+                try:
+                    _ensure_usable_document_content(document.content, url=document.url)
+                except FetchFailure:
+                    # Discard unusable cached responses without an immediate retry. A later
+                    # investigation may retrieve this URL again after its session exclusion resets.
+                    path.unlink(missing_ok=True)
+                    raise
                 logger.info("fetch cache hit url=%s document_id=%s chars=%d", safe_url(url), document.document_id, len(document.content))
                 return document
         logger.info("fetch cache miss url=%s", safe_url(url))
         document = self.source.fetch(url)
+        _ensure_usable_document_content(document.content, url=document.url)
         self.cache.write(path, json.dumps(document.__dict__))
         return document
