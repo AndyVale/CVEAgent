@@ -7,7 +7,7 @@ from cve_agent.classification.budget import create_hybrid_budget_plan
 from cve_agent.classification.context import classification_messages
 from cve_agent.classification.hybrid import HybridTaxonomyScanner
 from cve_agent.core.investigation import InvestigationAspect, InvestigationFinding, InvestigationState
-from cve_agent.core.provenance import SourceAssociation, SourceTrace
+from cve_agent.core.provenance import ProvenanceEvent, SourceAssociation, SourceTrace
 from cve_agent.core.sources import CVERecord, EvidenceRecord, Passage
 from cve_agent.runtime.budget import BudgetPlan, TokenBudget
 from cve_agent.runtime.tokens import estimate_tokens
@@ -106,3 +106,18 @@ def test_direct_and_routed_decisions_can_cite_the_restored_description(tmp_path)
     assert seen == [["nvd-description", "e-1"], ["nvd-description", "e-1"]]
     assert [item.label for item in outcome.candidates] == ["ROOT", "LEAF"]
     assert all(item.evidence[0].quote == cve.description for item in outcome.candidates)
+
+
+def test_budget_closing_findings_keep_the_original_fallback_quotes(tmp_path):
+    state = routing_state()
+    additional = EvidenceRecord("advisory:p3", "web", "A separate condition is documented.", "web")
+    state.evidence.append(additional)
+    state.provenance.events.append(ProvenanceEvent(
+        "event-2", "finish_investigation", "success", {"fallback_reason": "research_budget_close"},
+    ))
+    budget = TokenBudget(BudgetPlan(10000, 10000, 1000, 9000), settings(tmp_path))
+    messages, evidence = classification_messages(CVERecord("VULN-1", ""), state, {}, "classify", {}, budget)
+    payload = json.loads(messages[1]["content"])
+    assert payload["vulnerability_profile"]["findings"]
+    assert evidence == state.evidence
+    assert payload["evidence"][-1]["quote"] == additional.quote

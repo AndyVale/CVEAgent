@@ -1,5 +1,29 @@
 # Coding-agent notes
 
+## Budget-limited research synthesis (2026-12-02)
+
+- Matched all 50 pasted predictions and statuses to run 1 in the current database. Both
+  this Haiku run and the 50-case Gemini baseline (run 1 in the `notsoold` database)
+  match the security-task fingerprint. TP/FP/FN moved from 84/37/96 to 100/50/80,
+  micro F1 from .558 to .606. Different models prevent causal attribution to code changes.
+- All 50 new scans evaluated all 92 labels. Forty investigations stopped for token budget
+  with zero findings (39 had web evidence). Five partial predictions matched the reference
+  labels, in addition to the one completed exact match. Capabilities account for 60/80
+  missing reference labels. Saved evidence for Log4j already describes remote component
+  loading, also documented in [Apache's advisory](https://logging.apache.org/security.html#CVE-2021-44228).
+- Research now budgets for an evidence-only finish after exploration starts. The last fetch
+  is included when it fits with the completion allowance. Citation validation and the
+  classification reserve remain in force. A forced close keeps its partial status and
+  bounded fallback evidence for classification. No taxonomy or expected-label adjustments.
+- Offline reconstruction preserved all recorded quotes for the 40 partial cases. Input-only
+  estimates for compact requests without the last fetch ranged from 1,083 to 2,401 tokens
+  (median 1,953). Historical per-turn remaining tokens are unavailable. This checks sizing,
+  not historical admission or model quality.
+- Five synthetic regressions added. Full offline suite: 438 passed, three known unrelated
+  hybrid fixture expectation failures. A controlled same-model evaluation with independent
+  cases remains outstanding. The four commit snapshots passed 398, 406, 436 and 441 Python
+  tests respectively. GUI Node tests passed. Local hybrid annotation edits are outside the series.
+
 ## Anthropic schema compatibility (2026-12-02)
 
 - Fixing the direct Anthropic HTTP 400 rejecting numeric schema bounds. Runtime adapter

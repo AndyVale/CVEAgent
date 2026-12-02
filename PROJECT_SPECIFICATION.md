@@ -310,6 +310,15 @@ agent must return a `partial` result containing validated labels, exact taxonomy
 the stop reason. Taxonomy request sizing must reserve room for the repeated profile and output
 schema rather than treating the whole per-request input limit as taxonomy space.
 
+After at least one research turn with recorded evidence, estimate the serialized costs of
+another exploration request and a compact finish request with their completion allowances.
+When the exploration prompt exceeds the per-request ceiling or the two turns would exceed
+the research allowance, use the investigation budget for one finish-only request. Include
+recorded quotes and, when space permits, the passages from the immediately preceding fetch.
+Validate finding citations against the supplied material. Preserve bounded fallback evidence
+for classification alongside findings from a budget-limited close. Retain the partial status
+and token-budget stop reason so that recovering findings does not inflate completion metrics.
+
 Strategy-neutral coverage records effective strategy, total labels, directly evaluated labels,
 pruned labels, unresolved labels, classification requests, routing levels, and whether coverage
 is complete. A hybrid outcome is complete only when every label is directly evaluated or

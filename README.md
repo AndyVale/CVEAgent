@@ -368,6 +368,13 @@ The taxonomy and classification strategy are never exposed to research, and `sea
 `record_evidence`, and `finish_investigation` are research-only tools. Classification uses
 structured model requests without web tools.
 
+After the first research turn, the agent estimates whether its remaining allowance can cover
+another exploration request and a final synthesis. When a limit is close, it requests a
+single synthesis of the recorded evidence. It also includes the most recently fetched page
+if its passages fit. A budget-limited investigation retains its `partial` status and
+`token_budget` reason, even when it produces cited findings and classification covers the
+whole taxonomy. Both scanners retain the bounded fallback passages alongside these findings.
+
 Both scanners receive the recorded NVD description alongside finding-linked evidence when
 the request budget permits. For a source mentioning other CVEs, the investigator receives
 guidance to identify the relevant entry or chain stage. Classification marks affected

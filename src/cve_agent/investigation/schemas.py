@@ -25,6 +25,21 @@ _FINDING_SCHEMA = {
 }
 
 
+FINISH_TOOL = tool(
+    "finish_investigation",
+    "Submit the useful source-grounded findings after recording each distinct passage that supports them and performing reasonable targeted research. Additional research remains appropriate when it may reveal a distinct mechanism, important precondition, conflicting evidence, or information that could change classification. When another source is expected only to restate recorded facts, finish instead of exhausting the remaining budget on redundant corroboration. Preserve independently supported attacker actions, vulnerability mechanisms, and security-boundary failures as separate root_cause or exploitation_mechanism findings rather than only impacts. An unauthenticated attacker authenticating or acting as a trusted service is a distinct exploitation mechanism. A phrase such as 'could allow remote code execution' does not establish a code-execution mechanism: if an attempted reference has no useful passage and search budget remains, use targeted search for the attacker-input-to-interpreter transition before omitting that mechanism. The aspects are high-level categories, not a checklist: omit categories that reliable sources did not establish. Unrecorded fetched passages are promoted automatically when cited as a safety fallback.",
+    {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "findings": {"type": "array", "items": _FINDING_SCHEMA, "maxItems": MAX_INVESTIGATION_FINDINGS},
+            "summary": {"type": "string", "minLength": 1},
+        },
+        "required": ["findings", "summary"],
+    },
+)
+
+
 AGENT_TOOLS = [
     tool(
         "search",
@@ -46,19 +61,7 @@ AGENT_TOOLS = [
             "required": ["document_id", "passage_id", "quote_anchor"],
         },
     ),
-    tool(
-        "finish_investigation",
-        "Submit the useful source-grounded findings after recording each distinct passage that supports them and performing reasonable targeted research. Additional research remains appropriate when it may reveal a distinct mechanism, important precondition, conflicting evidence, or information that could change classification. When another source is expected only to restate recorded facts, finish instead of exhausting the remaining budget on redundant corroboration. Preserve independently supported attacker actions, vulnerability mechanisms, and security-boundary failures as separate root_cause or exploitation_mechanism findings rather than only impacts. An unauthenticated attacker authenticating or acting as a trusted service is a distinct exploitation mechanism. A phrase such as 'could allow remote code execution' does not establish a code-execution mechanism: if an attempted reference has no useful passage and search budget remains, use targeted search for the attacker-input-to-interpreter transition before omitting that mechanism. The aspects are high-level categories, not a checklist: omit categories that reliable sources did not establish. Unrecorded fetched passages are promoted automatically when cited as a safety fallback.",
-        {
-            "type": "object",
-            "additionalProperties": False,
-            "properties": {
-                "findings": {"type": "array", "items": _FINDING_SCHEMA, "maxItems": MAX_INVESTIGATION_FINDINGS},
-                "summary": {"type": "string", "minLength": 1},
-            },
-            "required": ["findings", "summary"],
-        },
-    ),
+    FINISH_TOOL,
 ]
 
 

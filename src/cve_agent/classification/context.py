@@ -13,6 +13,12 @@ from cve_agent.runtime.tokens import estimate_tokens
 
 def profile_evidence(state: InvestigationState) -> list[EvidenceRecord]:
     evidence_ids = {evidence_id for finding in state.findings for evidence_id in finding.evidence_ids}
+    # A budget-limited synthesis may cover only part of the collected evidence.
+    if evidence_ids and any(
+        event.action == "finish_investigation" and event.details.get("fallback_reason") == "research_budget_close"
+        for event in state.provenance.events
+    ):
+        evidence_ids.update(item.evidence_id for item in _fallback_evidence(state.evidence))
     selected = [item for item in state.evidence if item.evidence_id in evidence_ids]
     if selected:
         return selected

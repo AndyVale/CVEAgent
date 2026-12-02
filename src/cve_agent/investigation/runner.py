@@ -12,6 +12,7 @@ from cve_agent.core.investigation import InvestigationState, InvestigationStopRe
 from cve_agent.core.ports import WebSource
 from cve_agent.core.research import ResearchOutcome
 from cve_agent.core.sources import CVERecord, Document
+from cve_agent.investigation.closing import budget_closing_request
 from cve_agent.investigation.context import _ResearchContextSerializer, select_reference_candidates
 from cve_agent.investigation.diagnostics import _bounded_text
 from cve_agent.investigation.profile import build_investigation_profile
@@ -83,32 +84,28 @@ class ResearchRunner:
                     )
                 return self._stopped(cve.cve_id, session.turns, elapsed, InvestigationStopReason.INVESTIGATION_LIMIT)
             correction_turn = session.pending_finish_arguments is not None
+            request = {
+                "messages": [
+                    {"role": "system", "content": RESEARCH_SYSTEM_PROMPT},
+                    {"role": "user", "content": context_serializer.render(
+                        state, session.documents, session.exchange,
+                        turn=session.turns, searches=session.searches, fetches=session.fetches,
+                        max_turns=self.settings.max_agent_turns,
+                        max_searches=self.settings.max_search_calls,
+                        max_fetches=self.settings.max_fetch_calls,
+                    )},
+                ] + session.exchange,
+                "tools": research_tools(session.documents),
+                "tool_choice": "auto",
+                "parallel_tool_calls": False,
+            }
+            closing = None
+            if session.turns and state.evidence and not correction_turn:
+                closing = budget_closing_request(cve.cve_id, state, request, budget)
+            if closing is not None:
+                request, latest_id = closing
             try:
-                response = self.chat(
-                    cve.cve_id,
-                    budget,
-                    "investigation",
-                    messages=[
-                        {"role": "system", "content": RESEARCH_SYSTEM_PROMPT},
-                        {
-                            "role": "user",
-                            "content": context_serializer.render(
-                                state,
-                                session.documents,
-                                session.exchange,
-                                turn=session.turns,
-                                searches=session.searches,
-                                fetches=session.fetches,
-                                max_turns=self.settings.max_agent_turns,
-                                max_searches=self.settings.max_search_calls,
-                                max_fetches=self.settings.max_fetch_calls,
-                            ),
-                        },
-                    ] + session.exchange,
-                    tools=research_tools(session.documents),
-                    tool_choice="auto",
-                    parallel_tool_calls=False,
-                )
+                response = self.chat(cve.cve_id, budget, "investigation", **request)
             except BudgetExceeded:
                 if session.pending_finish_arguments is not None:
                     return self._accept_finish(
@@ -128,6 +125,9 @@ class ResearchRunner:
             message = response.choices[0].message
             calls = message.tool_calls or []
             logger.info("[%s] research turn=%d model_tool_calls=%d", cve.cve_id, session.turns, len(calls))
+            if closing is not None and (len(calls) != 1 or calls[0].function.name != "finish_investigation"):
+                return self._stopped(cve.cve_id, session.turns, time.monotonic() - started,
+                                     InvestigationStopReason.TOKEN_BUDGET)
             if not calls:
                 logger.warning("[%s] research turn=%d returned no tool call; requesting one", cve.cve_id, session.turns)
                 if correction_turn and session.pending_finish_arguments is not None:
@@ -144,10 +144,23 @@ class ResearchRunner:
                 except ValueError as exc:
                     result = {"error": f"invalid tool arguments: {exc}", "instruction": "Correct the arguments and call a provided tool again."}
                     self._checkpoint_tool(cve.cve_id, name, {}, result, state, session, budget, checkpoint)
+                    if closing is not None:
+                        return self._stopped(cve.cve_id, session.turns, time.monotonic() - started,
+                                             InvestigationStopReason.TOKEN_BUDGET)
                     current_exchange.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})
                     continue
 
                 if name == "finish_investigation":
+                    if closing is not None:
+                        documents = {
+                            latest_id: document for document in session.documents.values()
+                            if (document.document_id or document.url) == latest_id
+                        }
+                        return self._accept_finish(
+                            cve.cve_id, arguments, state, session, budget, started, checkpoint,
+                            documents=documents, fallback_reason="research_budget_close",
+                            stop_reason=InvestigationStopReason.TOKEN_BUDGET,
+                        )
                     draft = build_investigation_profile(
                         arguments,
                         state,
@@ -229,6 +242,7 @@ class ResearchRunner:
         *,
         documents: dict[str, Document],
         fallback_reason: str | None = None,
+        stop_reason: InvestigationStopReason | None = None,
     ) -> ResearchOutcome:
         profile = build_investigation_profile(
             arguments,
@@ -269,9 +283,10 @@ class ResearchRunner:
         return ResearchOutcome(
             profile.information_status,
             profile.summary,
-            True,
+            stop_reason is None,
             session.turns,
             time.monotonic() - started,
+            stop_reason=stop_reason,
             findings=profile.findings,
             discarded_findings=profile.discarded_findings,
             promoted_evidence=profile.promoted_evidence,
