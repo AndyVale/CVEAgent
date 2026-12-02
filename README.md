@@ -233,13 +233,26 @@ Machine-local GUI defaults live in the ignored `.data/cve-agent-gui.json` file b
 
 ## Evaluating classification performance
 
-The three fixture pairs are progressively finer demo taxonomies built around the same 50 unique,
+The original three fixture pairs are progressively finer demo taxonomies built around the same 50 unique,
 independently researched CVEs in the same order. They are illustrative mechanism models, not
 complete or standardized vulnerability ontologies. Each benchmark requires integer
 `schema_version: 1`, a `taxonomy_sha256` matching the supplied taxonomy, and a `cases` array;
 every case records expected label IDs, a granularity-specific rationale, and its evidence sources.
 Validation rejects missing or unsupported metadata rather than scoring against an unverified
 taxonomy.
+
+The independent [security-task fixture](fixtures/security_tasks/security_tasks_readme.md) adds a
+92-node hierarchy of mechanisms and attacker capabilities after merging redundant descriptions.
+Its [50-case research report](fixtures/security_tasks/classification-notes.md)
+records all supported labels, three concise evidence-linked explanation bullets per CVE,
+conditions and online sources. Use
+`fixtures/security_tasks/taxonomy.json` with its matching `expected-classification.json`; these
+answers are independently researched rather than projected from the original fixtures. The set
+has 180 label selections across 49 nodes after a per-label evidence review, so it does not
+cover the whole taxonomy. The fixture
+README records the six merge groups and the mapping to concise semantic PascalCase IDs.
+Hierarchy remains defined by explicit parent references. No live agent
+evaluation is implied by these expected answers.
 
 `fixtures/flat/taxonomy.json` contains the nine independent root families. It has no parent
 relationships, so the classification step always evaluates its labels exhaustively.

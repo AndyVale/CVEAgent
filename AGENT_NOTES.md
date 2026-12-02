@@ -1,5 +1,39 @@
 # Coding-agent notes
 
+## Security-task reference and pipeline review (2026-12-01)
+
+- Completed the approved diagnosis in [the saved-run audit](fixtures/security_tasks/saved-run-audit.md), including 50 case judgments, repeat-run differences, evidence locators and prioritized experiments. Only the three fingerprint-compatible runs inside `.data` were scored.
+- The full run has 84 TP, 37 FP and 96 FN. Capabilities account for 30 FP and 66 FN. Two proposed source-backed additions (Firefox host identifiers and FreeType renderer execution) yield 85/36/97 at fixed predictions. Six cases remain open on execution specificity or Solr admission semantics. The executable fixture remains the original reference for this review.
+- Checked all 50 report rows against the project evaluator and verified both score tables, SQLite integrity and local links. Offline Python suite: 395 passed, three known failures involving the separate hybrid fixture's projections/multilabel counts. All three pass in a temporary copy with only the hybrid expectations restored from HEAD. No live model run. Next step after review is a paired evidence/attribution replay.
+
+## Security-task saved-run audit (2026-12-01)
+
+- Completed diagnosis and proposals only. Compared canonical fingerprint
+  `91ea498d49263376ceef7682481d2a19aa3617a8772f6d6483695d05eac58ef0`.
+  Main run 1 (50 cases), old DB run 6 (one) and phase-1 run 1 (six) were read directly.
+  The earlier failed database was absent; its compatible 50-case scratch extraction was
+  reviewed separately. Excluded five incompatible runs. All cohorts use Gemini 3.1 Flash-Lite.
+- Main TP/FP/FN 84/37/96, micro-F1 .558, 8 exact; 45 classified, 3 partial, 2 failed.
+  Classified-only F1 .592. Forty-six scans evaluated all 92 labels with zero pruned. Two
+  malformed root responses evaluated zero. Phase 1 had the same routing error once and a
+  separate model quota failure. The earlier failed batch had 35 pre-evidence NVD failures.
+- Confirmed three distinct evidence problems: missing primary detail (Roundcube),
+  fetched-but-unselected passages (V8, Zerologon, MikroTik), and explicit evidence omitted
+  by classification (Log4j, Metro, MLflow). Current handoff also drops recorded passages
+  outside retained findings. OFBiz citation repair hit its budget and the ledger reports
+  `correction_budget_exceeded`; the public partial result has no stop reason.
+- Priority proposals: pinned exhaustive replay, constrained hybrid replies with bounded
+  exhaustive recovery, target-bound claim attribution, evidence-handoff repair, and typed
+  operational failure metadata. Keep existing NVD pacing and web content rejection.
+- Independently adjudicate WebKit generic versus native execution with the same standard
+  as Pulse and Cisco ASA CVE-2016-6366. Clarify the Solr interpretation/intake boundary.
+  Retain source-backed conditional and attributed outcomes. Compare the same run under
+  optional coarse projections before considering merges.
+- Read-only DB integrity, taxonomy snapshots, label payload parity and fixture hashes
+  checked. Full offline suite: 395 passed, 3 failures in existing hybrid expected-label
+  projection and multi-label counts. No live classification, fixture/runtime edits or commit.
+  Older scratch extraction: `/private/tmp/cve-runs-audit.json`. Next work depends on review.
+
 ## Source rejection phase 1 (2026-11-15)
 
 - Implemented the approved first phase only: provider-neutral typed fetch failures, conservative
@@ -55,6 +89,152 @@
 - Remaining external limitations: service outages and throttling from other processes/shared IPs
   cannot be eliminated locally. Failed CVEs need rerunning after recovery; no NVD API-key support
   or persistent NVD response cache was added. Review the unrelated invalid hybrid parent separately.
+
+## Per-label evidence review (completed 2026-11-13)
+
+- User requested a second online review of all 50 security-task CVEs, about three explanation
+  lines per case explicitly justifying every label, and removal of unsupported selections.
+- Snapshot before this review: `/private/tmp/cveagent-evidence-review-before/`. Definitions,
+  hierarchy and application code stay fixed; only reference annotations/report and associated
+  documentation will change. Existing hybrid edits and `tmp.txt` are unrelated.
+- Reopened vendor/CNA and original technical evidence for every case. Report now has exactly
+  three concise explanation bullets per CVE, explicitly connecting every retained ID to a sourced
+  fact, with direct source links per bullet. JSON rationales contain the same three explanation lines.
+- Corrected five cases: remove ShellSyntaxInjection from CVE-2021-27104 (only OS execution
+  established); use InterpretationFailure instead of ShellSyntaxInjection for CVE-2022-40765
+  and CVE-2024-12686 (command injection established, shell grammar undisclosed); remove
+  NativeProcessExecution from CVE-2022-3236 (launched ELF programs do not establish in-process
+  native hijacking); remove OSCommandExecution from CVE-2018-9206 (readable primary disclosure
+  establishes PHP execution without an OS-process invocation). Other label sets remain supported.
+- Current counts: 50 CVEs, 180 selections, 48 multi-label cases, 49/92 directly selected nodes.
+  Refreshed sources, including correcting Trend Micro's bulletin to KA-0012213. Updated both
+  READMEs; report records each removal/replacement and relevant exploitation conditions.
+- Taxonomy/proposal remain byte-for-byte unchanged; fingerprint remains
+  `91ea498d49263376ceef7682481d2a19aa3617a8772f6d6483695d05eac58ef0`.
+  No runtime code, tests, original fixture data, persisted state or plot changed.
+- Validation: loaders/fingerprint, all 50 IDs/order, 150 evidence-linked bullets, all 180 IDs
+  explicitly explained, report/JSON/source/count parity, hierarchy normalization, unchanged hybrid
+  bytes, whitespace and diff checks passed. Focused taxonomy/evaluation suite: 30 passed, 6 failed
+  on the existing hybrid parent `h` for OutOfBoundsWrite; those unrelated edits were left intact.
+  No live agent, exploit execution or network-dependent automated tests were run.
+- No required work remains. Proposed commit: `fix(fixtures): audit security-task classification evidence`.
+  No commit created; approval remains required by AGENTS.md.
+
+## Readable security-task IDs (completed 2026-11-12)
+
+- Renamed all 92 numbered IDs to semantic PascalCase IDs (13–28 characters), using explicit
+  parent references. Audited all 13 families: each parent remains the general case of its children.
+  Node order, hierarchy, display names and definition meanings are unchanged; definition edits
+  only substitute ID cross-references. The fixture README records the complete old/new mapping.
+- Updated the expected JSON, proposal, report and READMEs. Each CVE now displays the plain-language
+  meaning beside every selected semantic ID, followed by its existing rationale and sources, so
+  users can read the decision without looking up opaque IDs. All 50 cases, 183 selections and
+  sources are preserved; 49 cases are multi-label and 49/92 nodes are selected directly.
+- Current fingerprint: `91ea498d49263376ceef7682481d2a19aa3617a8772f6d6483695d05eac58ef0`.
+  Updated the existing in-chat plot to derive hierarchy from parents and show names first.
+  Legacy selection aliases exist only in the visual; application code and persisted history are unchanged.
+- Validation passed: bijective ID mapping, exact graph/path/definition projection, parent fallback,
+  ancestor suppression, loaders/fingerprint, report/name/source/design parity, and unchanged hybrid
+  files versus the turn-start snapshot. Offline JS checks passed navigation, readable selections,
+  branch colors, 320px geometry and legacy state restoration. Browser rendering was not inspected.
+- Focused taxonomy/evaluation tests: 30 passed, 6 failed because the independently modified hybrid
+  taxonomy has invalid parent `h` for `OutOfBoundsWrite`. All 36 pass with committed original fixture
+  pairs in a temporary copy. Existing hybrid edits, `tmp.txt`, application code and tests remain untouched.
+- No required work remains. Proposed commit for this still-uncommitted fixture unit:
+  `feat(fixtures): add readable semantic security-task classifications`. No commit created.
+
+## Security-task ambiguity revision (completed 2026-11-12)
+
+- User approved merging redundant meanings while preserving distinct evidenced facts and allowing
+  targeted boundary clarifications. Implemented all six approved groups: M3.3→M3.1, M5.8→M5.3,
+  M6.6→M6.5, M7.2/M7.4→M7.1, I1.5→I1.1, I2.2/I2.3→I2.1. Retained IDs/parents are unchanged.
+- Current taxonomy: 92 nodes (64 mechanisms, 28 capabilities), 2 roots, 13 families, 77 leaves.
+  Every family was audited; decisions and merge mapping are in the fixture README. Clarifications
+  distinguish inclusion from ordinary reads, actual pointer-validity defects from generic crashes,
+  input amplification from resource lifecycle faults, loading/intake/installation stages, information
+  content from storage format, and native/runtime/OS execution and authority scope.
+- Remapped 17 benchmark cases without changing their order, source lists or factual rationales.
+  Current counts: 183 selections, 49 multi-label cases, 49/92 directly covered nodes. Fingerprint:
+  `3a5ec3cf8a5fada4148f981d3b405ded6c14812dffb292b740144190d40b85f6`.
+- Updated the executable pair, 50-case report, node definitions/design, both READMEs and the existing
+  in-chat plot. The plot uses the revised data/leaf count and maps saved retired selections to their
+  merged IDs. No runtime code, prompts, tests, original fixture data or frozen contracts changed.
+- Validation passed: exact node/leaf counts, unchanged parents, retired-ID removal and description
+  references, exact merge/dedup projection, 50-case source/fact preservation, hierarchy normalization,
+  loaders/fingerprint, report/key/design parity, Markdown whitespace and `git diff --check`.
+  Offline JS checks passed 92-node rendering, merged family/leaf navigation, back navigation,
+  320px geometry and retired-ID state restoration. Browser rendering was not inspected.
+- Focused suite remains 33 passed/3 failed from the pre-existing hybrid expectation edits; all
+  36 pass against committed hybrid expectations in a temporary copy. Those edits remain byte-for-byte
+  unchanged. No live agent evaluation or new network research was required for semantic consolidation.
+- No required work remains. Proposed commit for the still-uncommitted new fixture and revision:
+  `feat(fixtures): add clarified security-task taxonomy and benchmark`. No commit created.
+
+## Security-task 50-CVE annotation (completed 2026-11-12)
+
+- User authorized independently researching/classifying the existing 50 test CVEs against the
+  new taxonomy, selecting all supported labels and delivering concise explanations and sources.
+- Definitions are frozen from the reviewed proposal into `fixtures/security_tasks/taxonomy.json`;
+  no definition changes are being made in response to benchmark evidence. Runtime code stays unchanged.
+- Completed online research in disjoint ranges and an independent consistency/chain-attribution review.
+  Existing expected labels are leads only; existing fixture edits and `tmp.txt` remain untouched.
+- Important review issues: standalone effects versus multi-CVE chains; generic-parent fallback;
+  uncertain CVE attribution in NetScaler research; intended scripting versus injection.
+- Originally delivered the matching expected JSON, `classification-notes.md` (50 explanations, sources and
+  conditions), fixture README and main README usage pointer. Before the revision above there were 186 label selections,
+  49 multi-label cases and 53/100 directly selected nodes. Fingerprint:
+  `1e59445abcf44ed858b22a8651a14a4081244974031ec7360910891061da436c`.
+- The evidence policy includes explicitly documented conditional variants and same-CVE outcomes,
+  without automatically closing RCE over every possible impact. Sophos's concrete file/credential,
+  persistence and native/managed execution outcomes are retained; its apparently unused namespace
+  helper and downstream domain effects are excluded. Generic parents intentionally expose gaps.
+- Validation passed: all 100 JSON definitions equal the reviewed proposal, all 50 CVEs preserve
+  original order, labels/sources/report agree, ancestor suppression and loaders/fingerprint are valid,
+  Markdown whitespace and `git diff --check` pass. No live agent or exploit execution occurred.
+- Focused taxonomy/evaluation suite: 33 passed, 3 failed against the working tree. These failures
+  predate this change: existing hybrid expected-label edits break projection agreement and the
+  historical seven-multi-label-case assertions. All 36 tests pass using committed hybrid expectations
+  in a temporary fixture copy; existing user edits and tests were not modified or weakened.
+- Next: developer review of annotations/conditions; no implementation work remains for this unit.
+  Proposed commit: `feat(fixtures): add security-task taxonomy and researched CVE benchmark`.
+  No commit created; approval is required by AGENTS.md.
+
+## Independent taxonomy design research (2026-11-11)
+
+- User requests a roughly 100-node hierarchy covering causes and impacts, inspired by classic
+  cybersecurity tasks and CTFs rather than derived from CWE; invited design questions.
+- Inspected all three fixture variants and core taxonomy/evaluation contracts. Existing fixtures
+  are 9/39/84-label views of one mechanism model, sharing 50 CVEs. Single-parent hierarchies,
+  independent roots and multi-label selections already support separate cause/impact branches.
+- User selected separate mechanism/impact branches with CTF connections, explanation/remediation
+  utility, supported conditional capabilities, selectable parents, and manageable custom distinctions.
+  Scope is ~100 total nodes and broad real-world coverage. Deliverable is a research-backed design
+  proposal before executable fixture creation. Runtime code must remain unchanged; investigation
+  intentionally sees NVD/CWE context and web tools but no target taxonomy.
+- Completed `fixtures/security_tasks/taxonomy_proposal.md`: 100 candidate nodes with short definitions,
+  family-level remediation/CTF annotations, evidence rules, difficult boundaries and invented examples.
+  Sources are linked there: picoCTF, PortSwigger, WSTG, pwn.college, CryptoHack, OWASP CI/CD and IoT
+  testing, and FIRST CVSS. The draft is independently authored, not a CWE crosswalk.
+- Important evaluation limit: current pipeline supplies NVD CWE IDs/catalogue definitions to
+  investigation/classification. A new hierarchy cannot remove those hints or public-CVE memorization.
+- Verified research/context and classification prompts: classification receives supported findings,
+  selected exact evidence and CWE context, without web tools. Mechanisms and impacts can both be
+  labels. Existing confidence/explanation wording emphasizes mechanisms, so impact-only decisions
+  deserve checking in a later pilot; no prompt changes are proposed.
+- Draft budget: 2 branch roots, 8 mechanism families, 60 mechanism leaves, 5 impact families and
+  25 impact leaves; three levels. CTF disciplines annotate rather than govern parent relationships.
+- Validation: `uv run --offline python` structural audit verified unique IDs, parent relationships,
+  100/69/31 total/branch counts, 85 leaves and successful loading of a temporary shape through the
+  existing taxonomy parser. Markdown whitespace and `git diff --check` pass. No live classification
+  or Python test suite was run for this documentation-only change.
+- Design review was followed by the independent annotation task recorded above. The original
+  proposal remains as design context; executable JSON and researched expectations now exist.
+- Existing hybrid expected-classification edits and `tmp.txt` are unrelated and were left untouched.
+  No code, executable taxonomy fixture, existing benchmark or README was changed by this task.
+- Added an in-chat interactive sunburst from the draft's 100 nodes, with family drill-down,
+  definitions and accessible full-hierarchy navigation. The visual is stored outside the repository
+  in the thread visualization directory. Syntax, node counts, navigation, state restoration and
+  320px geometry passed offline JavaScript checks; browser rendering was not inspected.
 
 ## Recorded NVD CWE context (2026-11-06)
 
