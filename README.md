@@ -345,6 +345,13 @@ The taxonomy and classification strategy are never exposed to research, and `sea
 `record_evidence`, and `finish_investigation` are research-only tools. Classification uses
 structured model requests without web tools.
 
+Both scanners receive the recorded NVD description alongside finding-linked evidence when
+the request budget permits. For a source mentioning other CVEs, the investigator receives
+guidance to identify the relevant entry or chain stage. Classification marks affected
+citations and can show up to 240 characters from each adjoining passage to clarify the
+subject of the quote. Only the recorded quote can support a label. If the additions exceed
+the initial request allowance, the scanner uses its original evidence selection.
+
 Final model decisions reference evidence IDs rather than writing quotes or URLs. The
 application materializes the canonical resolved URL and exact stored passage into the public
 JSON result and preserves the evidence ID. The investigator records every distinct, substantive
@@ -385,9 +392,8 @@ bounded NVD and search candidates shown to the model, every search and fetch att
 normalization and redirects, the complete bounded passages shown for each fetched document,
 evidence selection methods, accepted findings, and final label-to-evidence links. This ledger
 also snapshots each returned label's exact taxonomy definition and ancestor path. It is
-checkpointed in SQLite but is deliberately excluded from research and classification
-prompts, so retaining it does not consume model tokens. It is intended as cold context that a
-future clarification or deep-dive feature can hydrate selectively for one label.
+checkpointed in SQLite. Classification uses the source association and bounded adjoining
+text described above. The full ledger stays available for inspection in the saved analysis.
 
 Normal JSON does not dump the complete audit. Provenance format version 2 additionally records
 whether a fetch reused a session document and whether extraction used Trafilatura or bounded raw
@@ -416,7 +422,9 @@ Classification prompts require confidence in the `[0, 1]` range. For exhaustive 
 `low`, `medium`, and `high` are compatibility-normalized to `0.35`, `0.60`, and `0.85`, and
 percentage strings are converted to decimals. Routing decisions require an actual JSON number
 because confidence controls destructive branch pruning. Invalid responses receive one bounded
-correction request. Taxonomy-chunk responses wrapped as a top-level JSON array remain accepted
+correction request. On a hierarchy retry, the response schema enumerates the IDs in the
+current chunk. The application still checks that each required ID appears exactly once.
+Taxonomy-chunk responses wrapped as a top-level JSON array remain accepted
 when the active chunk is unambiguous.
 
 Models are instructed to copy stable taxonomy IDs into every `label` field. If a provider emits

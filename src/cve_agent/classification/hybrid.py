@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Callable
-import json
 import logging
 
 from cve_agent.classification.budget import (
@@ -12,7 +11,7 @@ from cve_agent.classification.budget import (
     routing_input_tokens,
     taxonomy_input_tokens,
 )
-from cve_agent.classification.context import profile_evidence
+from cve_agent.classification.context import classification_messages
 from cve_agent.classification.contracts import TaxonomyScanOutcome
 from cve_agent.classification.exhaustive import ExhaustiveTaxonomyScanner
 from cve_agent.classification.prompts import HIERARCHY_ROUTING_SYSTEM_PROMPT
@@ -364,24 +363,15 @@ class HybridTaxonomyScanner:
         state: InvestigationState,
         budget: TokenBudget,
     ) -> list[RoutingDecision]:
-        selected_evidence = profile_evidence(state)
-        payload = {
-            **({"nvd_cwe_context": cve.metadata["nvd_cwe_context"]} if "nvd_cwe_context" in cve.metadata else {}),
-            "vulnerability_profile": {
-                "cve_id": cve.cve_id,
-                "information_status": state.research_information_status,
-                "findings": [asdict(item) for item in state.findings],
-            },
-            "evidence": [asdict(item) for item in selected_evidence],
-            "taxonomy_level": {
+        response_format = hierarchy_routing_response_format()
+        messages, selected_evidence = classification_messages(
+            cve, state,
+            {"taxonomy_level": {
                 "level_id": level_id,
                 "labels": [routing_label_dict(tree, item) for item in labels],
-            },
-        }
-        messages = [
-            {"role": "system", "content": HIERARCHY_ROUTING_SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ]
+            }},
+            HIERARCHY_ROUTING_SYSTEM_PROMPT, response_format, budget,
+        )
         for correction_attempt in range(2):
             self.request_count += 1
             response = self.chat(
@@ -389,7 +379,7 @@ class HybridTaxonomyScanner:
                 budget,
                 "classification",
                 messages=messages,
-                response_format=hierarchy_routing_response_format(),
+                response_format=response_format,
             )
             try:
                 return self._validate_decisions(
@@ -409,6 +399,7 @@ class HybridTaxonomyScanner:
                     level_id,
                     str(exc),
                 )
+                response_format = hierarchy_routing_response_format(allowed_ids=[label.id for label in labels])
                 messages.extend([
                     {"role": "assistant", "content": response.choices[0].message.content or ""},
                     {"role": "user", "content": f"The routing response was invalid: {exc}. Return a corrected object for this same level chunk."},

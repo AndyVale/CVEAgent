@@ -1,5 +1,12 @@
 # Coding-agent notes
 
+## General CVE attribution and routing correction (2026-12-02)
+
+- Both scanners now share evidence preparation. When budget permits, they receive an omitted NVD description and bounded adjacent text for attributing quotes from sources mentioning other CVEs. Only the exact recorded evidence is citable. Research fetches also flag such sources on first display and redisplay.
+- After an invalid hierarchy reply, the one correction request enumerates the stable IDs in its active chunk. The common first request, server-side validation and retry ceiling are preserved. Runtime changes use no fixture labels or CVE-specific rules.
+- Eight new offline regression cases cover synthetic multi-entry and single-CVE sources, missing provenance, NVD evidence in both scanners, request and total-budget fallback, and the routing retry. The focused run including integration and architecture passed (47 tests). Full suite: 403 passed, three previously documented failures for the independently modified hybrid expectations. No live model evaluation. Generalization remains unmeasured pending a paired run on independently annotated, held-out CVEs.
+- Work remains uncommitted at the developer's request.
+
 ## Security-task reference and pipeline review (2026-12-01)
 
 - Completed the approved diagnosis in [the saved-run audit](fixtures/security_tasks/saved-run-audit.md), including 50 case judgments, repeat-run differences, evidence locators and prioritized experiments. Only the three fingerprint-compatible runs inside `.data` were scored.

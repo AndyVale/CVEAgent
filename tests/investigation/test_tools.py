@@ -254,3 +254,18 @@ def test_public_web_fetch_failure_has_traceable_tool_error(tmp_path):
 
     assert "fetch failed (PublicWebUrlError)" in result["error"]
     assert "non-public address: 127.0.0.1" in result["error"]
+
+
+@pytest.mark.parametrize("second_id, warn", [("CVE-2099-2222", True), ("CVE-2099-1111", False)])
+def test_fetch_attribution_guidance_survives_redisplay(tmp_path, second_id, warn):
+    class BulletinWeb(FixtureWeb):
+        def fetch(self, url):
+            return Document(url, "CVE-2099-1111", f"Separate entry for {second_id}.", document_id="doc")
+
+    executor = ResearchToolExecutor(settings(tmp_path), BulletinWeb())
+    session, state = ResearchSession(), InvestigationState()
+    state.provenance.target_cve_id = "CVE-2099-1111"
+    for reused in (False, True):
+        result = executor.execute("fetch", {"url": "https://fixture.test"}, state, session)
+        assert result["reused"] is reused
+        assert ("attribution_guidance" in result) == warn

@@ -191,3 +191,16 @@ def test_hierarchical_fixture_traversal_is_deterministic_without_live_services(t
     assert len(outcome.evaluated_ids) == 9
     assert len(outcome.pruned_ids) == 30
     assert len(outcome.evaluated_ids) + len(outcome.pruned_ids) == len(selected_taxonomy.labels)
+
+
+def test_corrected_routing_schema_enumerates_only_current_level_ids(tmp_path):
+    chat = RoutingChat({"ROOT": ("supported", 0.9)}, malformed_routes=1)
+    outcome, _, _ = run_scan(tmp_path, PureHybridScanner, chat)
+
+    assert outcome.complete
+    schemas = [request["response_format"]["json_schema"]["schema"] for request in chat.requests]
+    label_fields = [
+        schema["properties"]["decisions"]["items"]["properties"]["label"] for schema in schemas
+    ]
+    assert label_fields[1]["enum"] == ["ROOT", "OTHER"]
+    assert "enum" not in label_fields[2]

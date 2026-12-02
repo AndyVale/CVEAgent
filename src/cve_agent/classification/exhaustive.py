@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from dataclasses import asdict
 from typing import Callable
-import json
 import logging
 
-from cve_agent.classification.context import profile_evidence
+from cve_agent.classification.context import classification_messages
 from cve_agent.classification.contracts import TaxonomyScanOutcome
 from cve_agent.classification.prompts import CLASSIFICATION_SYSTEM_PROMPT
 from cve_agent.classification.responses import ClassificationResponseError
@@ -155,24 +153,15 @@ class ExhaustiveTaxonomyScanner:
         state: InvestigationState,
         budget: TokenBudget,
     ) -> list[LabelClassification]:
-        selected_evidence = profile_evidence(state)
-        payload = {
-            **({"nvd_cwe_context": cve.metadata["nvd_cwe_context"]} if "nvd_cwe_context" in cve.metadata else {}),
-            "vulnerability_profile": {
-                "cve_id": cve.cve_id,
-                "information_status": state.research_information_status,
-                "findings": [asdict(item) for item in state.findings],
-            },
-            "evidence": [asdict(item) for item in selected_evidence],
-            "taxonomy_chunk": {
+        response_format = classification_response_format()
+        messages, selected_evidence = classification_messages(
+            cve, state,
+            {"taxonomy_chunk": {
                 "chunk_id": chunk.chunk_id,
                 "labels": [label_dict(item) for item in chunk.labels],
-            },
-        }
-        messages = [
-            {"role": "system", "content": CLASSIFICATION_SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ]
+            }},
+            CLASSIFICATION_SYSTEM_PROMPT, response_format, budget,
+        )
         allowed = {item.id for item in chunk.labels}
         chunk_taxonomy = Taxonomy(tuple(chunk.labels))
         for correction_attempt in range(2):
@@ -182,7 +171,7 @@ class ExhaustiveTaxonomyScanner:
                 budget,
                 "classification",
                 messages=messages,
-                response_format=classification_response_format(),
+                response_format=response_format,
             )
             try:
                 supported = supported_labels(decode_json_content(response), chunk.chunk_id)

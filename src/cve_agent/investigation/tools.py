@@ -11,7 +11,7 @@ from cve_agent.core.config import Settings
 from cve_agent.core.investigation import InvestigationState
 from cve_agent.core.ports import WebSource
 from cve_agent.core.sources import Document
-from cve_agent.core.urls import normalize_url
+from cve_agent.core.urls import canonical_cve_id, extract_cve_ids, normalize_url
 from cve_agent.investigation.evidence import (
     EvidenceResolutionError,
     build_passages,
@@ -38,13 +38,10 @@ class ResearchToolExecutor:
         if name == "record_evidence" and arguments.get("document_id") not in session.documents:
             return self._record_evidence(arguments, state, session.documents)
         if key in session.seen_calls:
-            if name == "fetch" and self._existing_document_result(
-                str(arguments.get("url", "")), session.documents
-            ) is not None:
-                return self._fetch(arguments, state, session)
-            if name == "fetch":
+            if name != "fetch":
+                return {"error": "duplicate tool call"}
+            if self._existing_document(str(arguments.get("url", "")), session.documents) is None:
                 return {"error": "this URL was already attempted"}
-            return {"error": "duplicate tool call"}
         session.seen_calls.add(key)
 
         if name == "search":
@@ -156,18 +153,19 @@ class ResearchToolExecutor:
 
     def _fetch(self, arguments: dict[str, Any], state: InvestigationState, session: ResearchSession) -> dict[str, Any]:
         url = arguments["url"]
-        existing = self._existing_document_result(url, session.documents)
-        if existing:
-            document_id = str(existing["document_id"])
+        document = self._existing_document(url, session.documents)
+        if document is not None:
+            document_id = document.document_id or document.url
             if document_id in session.redisplayed_documents:
                 return {
                     "error": "document already redisplayed; another fetch would return the same stored passages",
                     "document_id": document_id,
-                    "url": existing["url"],
+                    "url": document.url,
                     "reused": True,
                     "instruction": "Use recorded evidence, choose another source, or finish the investigation.",
                 }
             session.redisplayed_documents.add(document_id)
+            existing = self._document_result(document, state, reused=True)
             existing["instruction"] = (
                 "This URL is already available, so these are the same stored passages. "
                 "Record every useful passage not already in recorded_evidence before another tool call; "
@@ -185,7 +183,7 @@ class ResearchToolExecutor:
         session.documents[document.document_id or url] = document
         if document.url not in state.visited_urls:
             state.visited_urls.append(document.url)
-        result = self._document_result(document, reused=False)
+        result = self._document_result(document, state, reused=False)
         result["instruction"] = (
             "Before another tool call, record every distinct, substantive passage that could support a finding. "
             "A generic page introduction, navigation, or description of a vulnerability list is not evidence. "
@@ -242,10 +240,6 @@ class ResearchToolExecutor:
             })
         return result
 
-    def _existing_document_result(self, url: str, documents: dict[str, Document]) -> dict[str, Any] | None:
-        document = self._existing_document(url, documents)
-        return self._document_result(document, reused=True) if document is not None else None
-
     @staticmethod
     def _existing_document(url: str, documents: dict[str, Document]) -> Document | None:
         normalized = normalize_url(url)
@@ -255,13 +249,13 @@ class ResearchToolExecutor:
                 return document
         return None
 
-    def _document_result(self, document: Document, *, reused: bool) -> dict[str, Any]:
+    def _document_result(self, document: Document, state: InvestigationState, *, reused: bool) -> dict[str, Any]:
         passages = build_passages(
             document.document_id or document.url,
             document.content,
             max_chars=self.settings.max_preview_chars,
         )
-        return {
+        result = {
             "document_id": document.document_id or document.url,
             "url": document.url,
             "title": document.title,
@@ -269,6 +263,16 @@ class ResearchToolExecutor:
             "truncated": len(document.content) > self.settings.max_preview_chars,
             "reused": reused,
         }
+
+        target = canonical_cve_id(state.provenance.target_cve_id)
+        mentioned = extract_cve_ids(document.title) | extract_cve_ids(document.content)
+        if (target and mentioned - {target}) or len(mentioned) > 1:
+            result["attribution_guidance"] = (
+                "This source mentions other CVEs. Identify the entry or chain stage that supports "
+                "each claim about the target. Record adjoining passages when a heading or "
+                "continuation establishes attribution."
+            )
+        return result
 
     def _tool_error(self, operation: str, exc: Exception) -> str:
         detail = redact_secrets(exc, self.settings.api_key, self.settings.tavily_api_key)

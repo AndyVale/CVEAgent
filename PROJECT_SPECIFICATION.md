@@ -226,6 +226,12 @@ title, content, NVD-reference membership, targeted searches, and other CVE ident
 the document. These signals warn but do not reject evidence. Exact target mentions cannot be a
 universal requirement because legitimate patches and vendor material may omit the CVE ID.
 
+For sources that mention another CVE, the investigator checks which entry supports each
+finding. Routing and exhaustive classification may use a bounded excerpt from either side
+of a cited passage to resolve its subject. Only recorded evidence may support the label.
+When budget permits, include the original NVD description even if the investigator cited
+other passages in its findings.
+
 The detailed ledger is persisted but MUST NOT be included in routine research or taxonomy
 requests. It is cold context: a later clarification feature may load only the sources,
 passages, findings, and label links reachable from a selected label. The ledger records
@@ -256,6 +262,9 @@ explanation and numeric confidence. A supported node needs canonical evidence, b
 candidate, and expands its children. An uncertain node expands its children. Unsupported may
 prune descendants only when its confidence meets the configured threshold; lower-confidence
 unsupported decisions are normalized to uncertain.
+
+When correcting a rejected routing response, constrain the label field to the stable IDs
+in that request and validate the returned set.
 
 Each routed node receives its ID, name, description, ancestor path, and immediate child names.
 Hybrid mode is valid only when descendants are semantic specializations of their parents. After

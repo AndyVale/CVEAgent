@@ -33,13 +33,13 @@ def classification_response_format() -> dict[str, Any]:
     }
 
 
-def hierarchy_routing_response_format() -> dict[str, Any]:
+def hierarchy_routing_response_format(*, allowed_ids: list[str] | None = None) -> dict[str, Any]:
     """Return the strict structured-output contract for one hierarchy level chunk."""
     decision = {
         "type": "object",
         "additionalProperties": False,
         "properties": {
-            "label": {"type": "string", "minLength": 1},
+            "label": {"type": "string", "enum": allowed_ids} if allowed_ids else {"type": "string", "minLength": 1},
             "decision": {"type": "string", "enum": ["supported", "uncertain", "unsupported"]},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "explanation": {"type": "string", "minLength": 1},
