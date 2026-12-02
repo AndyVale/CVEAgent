@@ -1,5 +1,24 @@
 # Coding-agent notes
 
+## Hybrid reference review (2026-12-02)
+
+Reviewed the seven local label edits against the hybrid definitions. The conclusions below
+concern the changed labels. The benchmark and its projected fixtures await a separate edit.
+
+| CVE | Recommended hybrid labels for the disputed entries | Basis |
+| --- | --- | --- |
+| CVE-2020-14864 | PathTraversal | The [original report](https://www.exploit-db.com/exploits/48964) identifies an unbounded file selection. [Oracle](https://www.oracle.com/security-alerts/cpuoct2020verbose.html) documents exposure and read impact. A separate permission-check defect is unsubstantiated. |
+| CVE-2021-30632 | OutOfBoundsWrite, TypeConfusion | The [Chrome CNA](https://www.cve.org/CVERecord?id=CVE-2021-30632) identifies the write. The [Project Zero RCA](https://googleprojectzero.github.io/0days-in-the-wild/0day-RCAs/2021/CVE-2021-30632.html) establishes incompatible native object-layout assumptions. |
+| CVE-2021-44228 | ExpressionLanguageInjection, SSRF | The [Apache advisory](https://logging.apache.org/security.html#CVE-2021-44228) establishes message-controlled lookup and network destination. The [lookup manual](https://logging.apache.org/log4j/2.x/manual/lookups.html) identifies the dedicated expression evaluator. This mapping includes Log4j's lookup expression grammar within the hybrid definition. |
+| CVE-2017-8291 | TypeConfusion, CommandInjection | The [Artifex patch](https://github.com/ArtifexSoftware/ghostpdl/commit/04b37bbce174eed24edec7ad5b920eb93db4d47d) adds native operand type checks. The [CNA record](https://www.cve.org/CVERecord?id=CVE-2017-8291) and [Ghostscript language reference](https://ghostscript.readthedocs.io/en/master/Language.html) document a distinct transition from document data to command text. |
+| CVE-2022-3236 | CodeInjection | [ZDI's analysis](https://www.thezdi.com/blog/2022/10/19/cve-2022-3236-sophos-firewall-user-portal-and-web-admin-code-injection) traces request-controlled text to Perl evaluation. This supports the leaf under most_specific. |
+| CVE-2026-64849 | SSRF | The [MLflow advisory](https://github.com/mlflow/mlflow/security/advisories/GHSA-7gwp-5pfp-969j) describes destination validation and a deployment with authentication disabled. It establishes no separate principal or operation authorization defect. |
+| CVE-2019-19781 | PathTraversal, ServerTemplateInjection | [MDSec's first-hand analysis](https://www.mdsec.co.uk/2020/01/deep-dive-in-to-citrix-adc-remote-code-execution-cve-2019-19781/) documents both the filesystem boundary crossing and interpretation of attacker-controlled Template Toolkit directives. |
+
+An in-memory projection of these recommendations yields nine multilabel hybrid cases. Relative to
+the committed projections, label sets change for Ghostscript in flat and for Ghostscript, V8 and
+Log4j in hierarchical. Keep source lists and case rationales aligned when adopting the decisions.
+
 ## Budget-limited research synthesis (2026-12-02)
 
 - Matched all 50 pasted predictions and statuses to run 1 in the current database. Both
