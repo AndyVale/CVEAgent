@@ -146,7 +146,8 @@
       config.taxonomy.path = form.elements.namedItem("taxonomy_path").value.trim();
       form.querySelectorAll("[name^='setting:']:not(:disabled)").forEach((input) => {
         const name = input.name.slice("setting:".length);
-        config.values[name] = input.dataset.kind === "integer" ? Number.parseInt(input.value, 10)
+        config.values[name] = ["temperature", "top_p"].includes(name) && input.value === "" ? null
+          : input.dataset.kind === "integer" ? Number.parseInt(input.value, 10)
           : input.dataset.kind === "number" ? Number.parseFloat(input.value) : input.value;
       });
       this.elements.saveChatSettingsButton.disabled = true;
@@ -220,7 +221,8 @@
     }
     input.name = `setting:${field.name}`;
     input.dataset.kind = field.kind;
-    input.required = true;
+    input.required = !["temperature", "top_p"].includes(field.name);
+    if (!input.required) input.placeholder = "Provider default";
     label.append(input);
     return label;
   }

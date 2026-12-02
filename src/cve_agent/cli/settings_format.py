@@ -10,7 +10,7 @@ def format_settings_table(settings: Settings) -> str:
             ("Model", settings.model),
             ("Endpoint", settings.endpoint),
             ("Max tokens", settings.max_tokens),
-            ("Temperature / top-p", f"{settings.temperature} / {settings.top_p}"),
+            ("Temperature / top-p", f"{settings.temperature if settings.temperature is not None else 'provider default'} / {settings.top_p if settings.top_p is not None else 'provider default'}"),
             ("Timeout", f"{settings.llm_timeout}s"),
             ("Retries", settings.llm_retry_count),
             ("Retry backoff", f"{settings.llm_retry_wait}s to {settings.llm_retry_max_wait}s"),

@@ -7,6 +7,29 @@ associations are supporting context, independent of the supplied target taxonomy
 
 ## Setup
 
+Sampling settings `runtime.temperature` and `runtime.top_p` are optional. Omit a setting
+from TOML to let the provider choose its default; explicitly configured numbers are sent unchanged.
+The GUI also accepts blank sampling fields as provider defaults. For Claude Haiku 5.5 through
+Anthropic's OpenAI-compatible API, use endpoint `https://api.anthropic.com/v1/`, model
+`claude-haiku-5-5`, and omit both sampling settings. Keep the Anthropic credential in `API_KEY`
+and the search credential in `TAVILY_API_KEY`.
+Direct `api.anthropic.com` requests use a compatibility adapter that moves unsupported numeric,
+string-length and array-size schema constraints into field descriptions. Supported `minItems`
+values, required fields and enums are retained. The canonical schemas and Python response/tool
+validators remain authoritative; requests to other endpoints are unchanged. The adapted schemas
+participate in request token accounting. Anthropic's OpenAI compatibility layer ignores function
+`strict`, so tool arguments still require application validation. See the
+[compatibility documentation](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk)
+and [schema limitations](https://platform.claude.com/docs/en/build-with-claude/structured-outputs#json-schema-limitations).
+Anthropic can add latency when compiling a new output schema. A local `runtime.timeout_seconds`
+of 600 allows longer requests; `limits.max_investigation_seconds = 900` provides a longer research
+admission window. The latter is an application choice, not an Anthropic requirement or a hard
+end-to-end deadline; in-flight requests and bounded retries may outlast it.
+ The CLI uses `config.toml`; the GUI retains its
+separate configuration file.
+
+
+
 The project uses Python 3.11+ and `uv`:
 
 ```bash

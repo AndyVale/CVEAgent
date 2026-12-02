@@ -343,6 +343,9 @@ def write_gui_settings(path: str | Path, settings: Settings, path_policy: GuiPat
             if not isinstance(section, dict):
                 raise GuiConfigurationError(f"TOML section [{section_name}] must be a table")
             value = getattr(settings, field.name)
+            if value is None and field.name in {"temperature", "top_p"}:
+                section.pop(key, None)
+                continue
             if isinstance(value, Path):
                 value = str(value.relative_to(path_policy.project_root))
             elif isinstance(value, StrEnum):
@@ -385,6 +388,8 @@ def taxonomy_display_name(path: str | Path) -> str:
 
 
 def _convert_value(field: SettingField, value: Any, path_policy: GuiPathPolicy) -> Any:
+    if field.name in {"temperature", "top_p"} and (value is None or value == ""):
+        return None
     try:
         if field.kind == "integer":
             return parse_integer(value, field.name)

@@ -22,8 +22,8 @@ class Settings:
     endpoint: str
     api_key: str | None
     max_tokens: int
-    temperature: float
-    top_p: float
+    temperature: float | None
+    top_p: float | None
     llm_timeout: float
     llm_retry_count: int
     llm_retry_wait: float
@@ -76,8 +76,8 @@ def load_settings(
         endpoint=_text(runtime.get("endpoint", "https://openrouter.ai/api/v1"), "runtime.endpoint"),
         api_key=os.getenv("API_KEY"),
         max_tokens=parse_integer(runtime.get("max_tokens", 2048), "runtime.max_tokens"),
-        temperature=parse_finite_number(runtime.get("temperature", 0.0), "runtime.temperature"),
-        top_p=parse_finite_number(runtime.get("top_p", 1.0), "runtime.top_p"),
+        temperature=parse_finite_number(runtime["temperature"], "runtime.temperature") if "temperature" in runtime else None,
+        top_p=parse_finite_number(runtime["top_p"], "runtime.top_p") if "top_p" in runtime else None,
         llm_timeout=parse_finite_number(runtime.get("timeout_seconds", 120), "runtime.timeout_seconds"),
         llm_retry_count=parse_integer(runtime.get("retry_count", 2), "runtime.retry_count"),
         llm_retry_wait=parse_finite_number(runtime.get("retry_wait_seconds", 1.0), "runtime.retry_wait_seconds"),
@@ -181,6 +181,8 @@ def validate_settings(settings: Settings) -> None:
         ("finalization_overrun_percent", settings.finalization_overrun_percent),
         ("pruning_confidence_threshold", settings.pruning_confidence_threshold),
     ):
+        if value is None and name in {"temperature", "top_p"}:
+            continue
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"{name} must be a finite number")
     if not isinstance(settings.model, str) or not isinstance(settings.endpoint, str):
@@ -201,7 +203,7 @@ def validate_settings(settings: Settings) -> None:
             raise ValueError(f"{name} must be an HTTP(S) URL")
     if settings.max_tokens <= 0 or settings.max_input_tokens_per_request <= 0 or settings.token_budget <= 0:
         raise ValueError("token limits must be positive")
-    if not 0 <= settings.temperature <= 2 or not 0 < settings.top_p <= 1:
+    if (settings.temperature is not None and not 0 <= settings.temperature <= 2) or (settings.top_p is not None and not 0 < settings.top_p <= 1):
         raise ValueError("temperature must be in [0, 2] and top_p in (0, 1]")
     if settings.llm_timeout <= 0 or settings.nvd_timeout <= 0 or settings.web_timeout <= 0:
         raise ValueError("timeouts must be positive")

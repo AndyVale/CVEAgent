@@ -105,3 +105,22 @@ def test_disabled_tavily_provider_ignores_unused_provider_ranges(tmp_path):
     )
 
     assert load_settings(config).web_provider == "none"
+
+
+def test_omitted_sampling_uses_provider_defaults_and_environment_credentials(tmp_path, monkeypatch):
+    config = tmp_path / 'config.toml'
+    config.write_text('[runtime]\nendpoint = "https://api.anthropic.com/v1/"\nmodel = "claude-haiku-5-5"\n')
+    monkeypatch.setenv('API_KEY', 'fixture-model-key')
+    monkeypatch.setenv('TAVILY_API_KEY', 'fixture-search-key')
+    settings = load_settings(config)
+    assert settings.temperature is None and settings.top_p is None
+    assert settings.api_key == 'fixture-model-key'
+    assert settings.tavily_api_key == 'fixture-search-key'
+
+
+@pytest.mark.parametrize('field,value', [('temperature', 'true'), ('temperature', 'nan'), ('temperature', '3'), ('top_p', 'false'), ('top_p', 'inf'), ('top_p', '0')])
+def test_explicit_sampling_values_still_require_valid_numbers(tmp_path, field, value):
+    config = tmp_path / 'config.toml'
+    config.write_text(f'[runtime]\n{field} = {value}\n')
+    with pytest.raises(ValueError):
+        load_settings(config)

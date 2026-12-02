@@ -166,3 +166,16 @@ def test_global_settings_store_rejects_invalid_sqlite_destinations(tmp_path):
     directory.mkdir()
     with pytest.raises(GuiConfigurationError, match="database path is not a file"):
         store.update({**base, "database_path": str(directory)})
+
+
+def test_provider_default_sampling_round_trips_without_toml_null(tmp_path):
+    from cve_agent.gui.config import write_gui_settings
+    policy, config, _ = gui_project(tmp_path)
+    base = load_gui_settings(config, policy)
+    settings = apply_chat_overrides(base, {'temperature': None, 'top_p': ''}, database_path=base.database, path_policy=policy)
+    assert settings.temperature is None and settings.top_p is None
+    write_gui_settings(config, settings, policy)
+    loaded = load_gui_settings(config, policy)
+    assert loaded.temperature is None and loaded.top_p is None
+    assert 'temperature =' not in config.read_text()
+    assert 'top_p =' not in config.read_text()

@@ -1,5 +1,40 @@
 # Coding-agent notes
 
+## Anthropic schema compatibility (2026-12-02)
+
+- Fixing the direct Anthropic HTTP 400 rejecting numeric schema bounds. Runtime adapter
+  removes unsupported numerical/string/array constraints from copies of response/tool schemas
+  and retains their requirements in descriptions. Canonical schemas, required fields, enums,
+  supported minItems=0/1 and existing Python validators are preserved. Other endpoints unchanged.
+- Adaptation happens before request admission, sending and usage accounting. Endpoint matching
+  uses the exact api.anthropic.com hostname, not a model name or substring. No dependency added.
+- User authorized adjusting local timing: ignored config timeout 120→600 seconds, research
+  admission cutoff 300→900 seconds. The latter is an application choice, not an API specification.
+- Anthropic docs checked: structured-output constraints/SDK transformations, compatibility
+  layer, schema compilation latency and 10-minute SDK timeout guidance. API_KEY is absent
+  from this execution environment; no live Anthropic request can be validated here.
+- Validation: 112 focused tests passed; full offline Python suite: 433 passed, 3 known
+  unrelated hybrid-expectation failures. Diff checks passed. New scanner tests verify valid
+  responses and bounded rejection/correction for bad confidence, empty explanations, missing
+  evidence and unknown IDs; adapter tests cover both schemas/tools, non-mutation, enum/required
+  preservation, exact endpoint scoping and transformed request budget accounting.
+- No commit created. Proposed: `fix(runtime): adapt schemas for Anthropic compatibility`.
+  Other pending sampling, attribution/routing and fixture changes are preserved.
+
+## Haiku configuration (2026-12-02)
+
+- User requested switching ignored CLI config.toml to Anthropic endpoint and claude-haiku-5-5.
+  API_KEY and TAVILY_API_KEY remain environment-only; GUI model/endpoint are not changed.
+- Omitted temperature/top_p now become None and are omitted from requests; explicitly set
+  values retain validation and request behavior. GUI blank/null handling and TOML persistence
+  preserve provider defaults. No provider-specific request extensions or new dependencies.
+- Validation: 118 focused Python tests and 7 Node GUI checks passed. Full offline suite:
+  415 passed, 3 known failures in unrelated hybrid expectations. Diff checks passed.
+  Request-capture tests cover omitted and explicit sampling; GUI defaults round-trip through TOML.
+- No live Anthropic call: a valid Anthropic credential must be supplied through API_KEY.
+  No commit created. Proposed: `feat(runtime): allow provider-default sampling settings`.
+  Existing uncommitted attribution/routing and fixture work was preserved.
+
 ## General CVE attribution and routing correction (2026-12-02)
 
 - Both scanners now share evidence preparation. When budget permits, they receive an omitted NVD description and bounded adjacent text for attributing quotes from sources mentioning other CVEs. Only the exact recorded evidence is citable. Research fetches also flag such sources on first display and redisplay.

@@ -7,6 +7,7 @@ from openai import OpenAI
 
 from cve_agent.core.config import Settings
 from cve_agent.runtime.budget import BudgetExceeded, TokenBudget
+from cve_agent.runtime.compatibility import prepare_request
 from cve_agent.runtime.llm import RequestPacer, call_chat_completion
 from cve_agent.runtime.tokens import estimate_tokens
 
@@ -25,6 +26,7 @@ class BudgetedModelCall:
         )
 
     def __call__(self, context: str, budget: TokenBudget, stage: str, **request: Any) -> Any:
+        request = prepare_request(self.settings.endpoint, request)
         estimated_prompt = estimate_tokens(request)
         used_before = budget.total_tokens
         interaction = budget.reported_interactions + budget.estimated_interactions + 1
@@ -57,8 +59,8 @@ class BudgetedModelCall:
             context=context,
             request_pacer=self.request_pacer,
             model=self.settings.model,
-            temperature=self.settings.temperature,
-            top_p=self.settings.top_p,
+            **({"temperature": self.settings.temperature} if self.settings.temperature is not None else {}),
+            **({"top_p": self.settings.top_p} if self.settings.top_p is not None else {}),
             max_tokens=request_max_tokens,
             **request,
         )
