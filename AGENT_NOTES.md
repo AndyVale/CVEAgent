@@ -1,5 +1,39 @@
 # Coding-agent notes
 
+## Capability research pilot (2026-12-03)
+
+- Give vulnerability mechanisms and documented capabilities equal priority at research time.
+  Preserve affected resources, boundaries and preconditions in cited findings. Keep the
+  existing finish schema, sufficiency rule and correction budget.
+- Pilot comparison uses ten fixed security_tasks cases from the 200k Haiku run. Baseline
+  capability TP/FP/FN is 13/10/6 (micro F1 0.619); overall 23/15/7 (0.676).
+  Aim for capability micro F1 of at least 0.72 with overall micro F1 at least 46/68.
+  Evaluate partial and failed cases. Any taxonomy fallback is a separate experiment.
+- Verified direct request differences against HEAD before updating only the intentional
+  prompt/tool text hashes. Recorded decisions, schemas, checkpoints and mock results still
+  match. All 71 investigation, integration and architecture tests pass. The full suite has
+  three existing hybrid expectation failures, reproduced on unmodified HEAD.
+
+## Paired security_tasks budget runs (2026-12-03)
+
+- Read the current SQLite database read-only. Runs 1 and 2 have identical CVEs, model,
+  taxonomy fingerprint (91ea498d…), and saved settings except for token_budget. Both use
+  the 92-node security_tasks taxonomy; the latest hybrid reference edits do not enter this score.
+- At 100k vs 200k, classified/partial/failed were 3/44/3 vs 36/12/2. Every partial had a
+  token-budget stop. Full 92-label coverage was 46 vs 48; one 100k scan stopped after two labels.
+  The five failed attempts had HTTP 429/503 errors before recorded investigation. The runs
+  overlapped and failed on different CVEs. Persisted totals across nonfailed cases: 3,663,858
+  vs 6,883,634 tokens, including research and classification.
+- On the same 50 expected cases, TP/FP/FN were 103/59/77 vs 113/61/67. Micro F1 was
+  .602 vs .638. On the 44 CVEs with complete label coverage in both runs, F1 was .627 vs .644
+  and seven label sets matched exactly in each. Of 67 missing reference labels at 200k,
+  47 were capabilities. The 36 naturally completed cases alone had 46 FP and 46 FN.
+- The 200k Log4j findings explicitly cite remote class selection and loading, but the result
+  omits UntrustedComponentSelection. The Sophos findings describe Perl evaluation, supporting
+  the predicted ServerCodeInterpretation leaf while the reference expects its parent.
+  A fixed-evidence classification replay and targeted reference review are more informative
+  next experiments than another whole-batch budget increase. No runtime or fixture edits.
+
 ## Hybrid reference review (2026-12-02)
 
 Reviewed the seven local label edits against the hybrid definitions. The conclusions below

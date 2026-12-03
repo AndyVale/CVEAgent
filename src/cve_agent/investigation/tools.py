@@ -16,6 +16,7 @@ from cve_agent.investigation.evidence import (
     EvidenceResolutionError,
     build_passages,
     resolve_passage,
+    selection_details,
     store_passage_evidence,
 )
 from cve_agent.investigation.session import ResearchSession
@@ -70,11 +71,7 @@ class ResearchToolExecutor:
                 "available_results_omitted": result.get("available_results_omitted", 0),
             })
         elif name == "record_evidence":
-            event.update({
-                "document_id": arguments.get("document_id"),
-                "passage_id": arguments.get("passage_id"),
-                "evidence_id": result.get("evidence_id"),
-            })
+            event.update(selection_details(arguments, result))
         elif name == "finish_investigation":
             event.update({
                 "information_status": result.get("information_status"),
@@ -214,30 +211,36 @@ class ResearchToolExecutor:
             document.content,
             max_chars=self.settings.max_preview_chars,
         )
+        selector = arguments.get("passage_id", "")
+        is_batch = isinstance(selector, list)
+        ids = selector if is_batch else [str(selector).strip()]
+        if is_batch and (not ids or any(not isinstance(item, str) or not item.strip() for item in ids)):
+            return {"error": "A passage ID list must contain nonempty strings."}
         try:
-            passage = resolve_passage(
-                passages,
-                passage_id=str(arguments.get("passage_id", "")).strip(),
-                quote_anchor=str(arguments.get("quote_anchor", "")).strip(),
-            )
+            selected = [
+                resolve_passage(passages, passage_id=item, quote_anchor=str(arguments.get("quote_anchor", "")).strip())
+                for item in ids
+            ]
         except EvidenceResolutionError as exc:
             return {"error": str(exc), "available_passage_ids": [item.passage_id for item in passages]}
-        record, created = store_passage_evidence(
-            state,
-            document,
-            passage,
-            verification="passage_id" if arguments.get("passage_id") else "fuzzy_anchor",
-        )
+
+        evidence_ids = []
+        previous_count = len(state.evidence)
+        for passage in dict.fromkeys(selected):
+            record, _ = store_passage_evidence(
+                state, document, passage, verification="passage_id" if selector else "fuzzy_anchor",
+            )
+            evidence_ids.append(record.evidence_id)
         result = {
-            "recorded": True,
-            "evidence_id": record.evidence_id,
+            "recorded": len(state.evidence) > previous_count,
             "evidence_count": len(state.evidence),
         }
-        if not created:
-            result.update({
-                "recorded": False,
-                "instruction": "This evidence is already recorded; continue without recording it again.",
-            })
+        if is_batch:
+            result["evidence_ids"] = evidence_ids
+        else:
+            result["evidence_id"] = evidence_ids[0]
+        if not result["recorded"]:
+            result["instruction"] = "This evidence is already recorded; continue without recording it again."
         return result
 
     @staticmethod

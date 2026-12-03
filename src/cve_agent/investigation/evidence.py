@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from difflib import SequenceMatcher
+from typing import Any
 import html
 import re
 
@@ -16,6 +17,14 @@ _HTML_TAG_PATTERN = re.compile(r"<[^>]*>")
 _WORD_PATTERN = re.compile(r"\w+(?:[\N{RIGHT SINGLE QUOTATION MARK}'-]\w+)*", re.UNICODE)
 _MIN_FRAGMENT_WORDS = 3
 _MIN_FRAGMENT_ALNUM = 24
+
+
+def selection_details(arguments: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    details = {"document_id": arguments.get("document_id")}
+    selector = arguments.get("passage_id")
+    if isinstance(selector, list):
+        return {**details, "passage_ids": selector, "evidence_ids": result.get("evidence_ids", [])}
+    return {**details, "passage_id": selector, "evidence_id": result.get("evidence_id")}
 
 
 def store_passage_evidence(

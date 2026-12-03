@@ -225,7 +225,7 @@ class ResearchRunner:
             "including an unauthenticated attacker acting as a trusted service. A statement that code execution "
             "is possible is not its mechanism: establish the attacker-input-to-interpreter transition or omit "
             "that mechanism. Additional targeted research remains appropriate when it may reveal another mechanism, "
-            "an important precondition, conflicting evidence, or information that could change classification. When "
+            "a distinct documented capability, an important precondition, conflicting evidence, or information that could change classification. When "
             "another source is expected only to restate recorded facts, finish without exhausting the remaining "
             "budget, and retain valid findings."
         )
@@ -372,6 +372,12 @@ class ResearchRunner:
                     ",".join(source_trace.association.other_cve_ids) or "none",
                 )
         elif name == "record_evidence":
+            if "evidence_ids" in result:
+                logger.info(
+                    "[%s] research tool=record_evidence status=success evidence_ids=%s evidence_count=%d",
+                    cve_id, ",".join(result["evidence_ids"]), result["evidence_count"],
+                )
+                return
             evidence_trace = next(
                 (
                     item for item in state.provenance.evidence

@@ -186,6 +186,10 @@ evidence. The application derives `sufficient` only when at least one evidence-b
 or exploitation-mechanism finding exists; otherwise it derives `insufficient` without asking
 the model to enumerate unknowns or correct a status field.
 
+Research gives equal priority to the mechanism and to each documented capability the
+vulnerability grants an attacker. Impact findings identify the affected resource or boundary
+and preserve conditions when supported by the source.
+
 The scratchpad is scoped to the current CVE only. It MUST be cleared before another CVE is investigated.
 
 Do not use the scratchpad as persistent learning across CVEs.

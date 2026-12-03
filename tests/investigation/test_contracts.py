@@ -24,6 +24,8 @@ def test_prompts_require_mechanism_focused_evidence_without_exposing_taxonomy_to
     assert "could allow remote code execution" in prompt
     assert "do not finish on that phrase alone" in prompt
     assert "make a targeted search" in prompt
+    assert "equal priority" in prompt and "attacker capabilities" in prompt
+    assert "affected resource or boundary" in AGENT_TOOLS[-1]["function"]["description"]
     assert "additional targeted research is appropriate" in prompt
     assert "information that could change classification" in prompt
     assert "expected only to restate recorded facts" in prompt

@@ -402,6 +402,8 @@ obviously fragmentary evidence receives one correction opportunity. If that corr
 usable, valid findings from the original call are retained and only unsupported findings are
 discarded; the reasons remain in operational metadata and persisted provenance.
 
+Investigation gives equal priority to the vulnerability mechanism and documented attacker capabilities. Each supported impact describes the affected resource or boundary and its conditions when available.
+
 Research may continue after a source establishes the core mechanism when another targeted source
 could reveal a distinct mechanism, an important precondition, conflicting evidence, or information
 that changes classification. When the important questions are covered and another source is

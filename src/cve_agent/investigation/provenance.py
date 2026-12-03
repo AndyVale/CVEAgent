@@ -20,7 +20,7 @@ from cve_agent.core.urls import canonical_cve_id
 from cve_agent.core.urls import extract_cve_ids
 from cve_agent.core.urls import normalize_url
 from cve_agent.investigation.context import select_reference_candidates
-from cve_agent.investigation.evidence import build_passages
+from cve_agent.investigation.evidence import build_passages, selection_details
 
 
 _MAX_QUERY_CHARS = 500
@@ -116,12 +116,8 @@ class ResearchProvenanceRecorder:
             }
 
         elif name == "record_evidence":
-            details = {
-                "document_id": arguments.get("document_id"),
-                "passage_id": arguments.get("passage_id"),
-                "quote_anchor": _bounded(arguments.get("quote_anchor"), 300),
-                "evidence_id": result.get("evidence_id"),
-            }
+            details = selection_details(arguments, result)
+            details["quote_anchor"] = _bounded(arguments.get("quote_anchor"), 300)
             self.sync_evidence(documents, selection_event_id=event_id)
 
         elif name == "finish_investigation":

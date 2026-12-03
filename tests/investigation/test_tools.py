@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from cve_agent.core.investigation import InvestigationState
@@ -269,3 +271,32 @@ def test_fetch_attribution_guidance_survives_redisplay(tmp_path, second_id, warn
         result = executor.execute("fetch", {"url": "https://fixture.test"}, state, session)
         assert result["reused"] is reused
         assert ("attribution_guidance" in result) == warn
+
+
+def test_record_passage_batch_is_atomic_and_traces_each_canonical_quote(tmp_path):
+    executor = ResearchToolExecutor(replace(settings(tmp_path), max_preview_chars=3000), FixtureWeb())
+    state = InvestigationState()
+    recorder = ResearchProvenanceRecorder(
+        CVERecord("CVE-2024-12345", "A test issue."), state, max_preview_chars=3000,
+    )
+    first, second = "Affected component. " * 40, "Documented impact. " * 40
+    doc = Document("https://fixture.test/advisory", content=first + "\n" + second, document_id="doc-1")
+    session = ResearchSession(documents={"doc-1": doc})
+
+    def record(ids):
+        args = {"document_id": "doc-1", "passage_id": ids, "quote_anchor": ""}
+        result = executor.execute("record_evidence", args, state, session)
+        recorder.record_tool_call("record_evidence", args, result, session.documents)
+        return result
+
+    for invalid in ([], ["p1", ""], ["p1", "doc-2:p2"]):
+        assert "error" in record(invalid)
+        assert not state.evidence
+    result = record(["p1", "doc-1:p2", "1"])
+    assert result == {"recorded": True, "evidence_count": 2, "evidence_ids": ["doc-1:p1", "doc-1:p2"]}
+    assert [item.quote for item in state.evidence] == [first.strip(), second.strip()]
+    event = state.provenance.events[-1]
+    assert event.details["evidence_ids"] == result["evidence_ids"]
+    assert {item.selection_event_id for item in state.provenance.evidence} == {event.event_id}
+    assert record(["p2", "p1"])["recorded"] is False
+    assert len(state.evidence) == 2
