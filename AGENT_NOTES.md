@@ -8,14 +8,16 @@
 - Pilot comparison uses ten fixed security_tasks cases from the 200k Haiku run. Baseline
   capability TP/FP/FN is 13/10/6 (micro F1 0.619); overall 23/15/7 (0.676).
   Aim for capability micro F1 of at least 0.72 with overall micro F1 at least 46/68.
-  Evaluate partial and failed cases. Any taxonomy fallback is a separate experiment.
+  Evaluate partial and failed cases.
 - Verified direct request differences against HEAD before updating only the intentional
   prompt/tool text hashes. Recorded decisions, schemas, checkpoints and mock results still
   match. All 71 investigation, integration and architecture tests pass. The full suite has
   three existing hybrid expectation failures, reproduced on unmodified HEAD.
 
-- The historical baseline is now in `.data/cve-agent_security.sqlite3`, run 2. Compare
-  the ten fixed positions by CVE ID with `.data/capability-pilot-20261203/runs.sqlite3`.
+- The historical baseline was captured from the then-current 200k run 2. Its per-CVE
+  status, predictions and token usage are preserved in the first entry of the ignored pilot
+  results.json. The current security database at that path has a different run 2 (500k).
+  Compare the frozen baseline by CVE ID with `.data/capability-pilot-20261203/runs.sqlite3`.
   The ordinary VS Code launch selects the security_tasks taxonomy and its 50-case
   reference. The local pilot settings use a separate database and a 200k budget.
 - Fresh pilot runs at the same model, budget and reference (capability TP/FP/FN,
@@ -34,6 +36,13 @@
     It clears the overall floor and falls short of .72 on capabilities. Two recurring
     sources of excess labels are class-wide effects in secondary reports and outcomes
     from multi-vulnerability incidents. Keep the original taxonomy and reference.
+  - Run 5, extra impact guidance when fetching a source: 15/11/4, .667, .722,
+    1,138,020 (10/0). The extra guidance is experimental and was not adopted on main.
+  - Run 6, reviewing the connection from each proposed effect to the affected product
+    at classification time: 17/5/2, .829, .783, 802,202 (10/0). Capability precision
+    was 17/22 and recall 17/19. All ten cases had complete coverage. Both pilot targets
+    were met. Research was fresh in each run, so the score change cannot be attributed
+    solely to classifier wording. Independent validation of this revision is pending.
 - Source context groups existing quote IDs by source and supplies the title, discovery
   paths and NVD reference tags. These fields are hints about sourcing, never citable
   evidence. Tight input budgets drop them before dropping existing citation context.

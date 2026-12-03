@@ -95,13 +95,15 @@ def _source_review(state: InvestigationState, selected: list[EvidenceRecord]) ->
     return {
         "sources": sources,
         "instruction": (
-            "Discovery paths describe how sources were found. Judge claims by what the source "
-            "actually documents for this CVE. A vendor, a discoverer or an incident responder "
-            "can give first-hand evidence, including documented conditional effects. For each "
-            "capability, identify the affected resource and what the attacker gains. Distinguish "
-            "a documented gain from a secondary summary listing typical possibilities for a weakness, "
-            "a prerequisite, a severity score, or a later action in a campaign. Respect explicit "
-            "publisher corrections to CVE attribution. Titles and discovery paths are context only."
+            "Review each proposed consequence against its cited passage, independently of the research "
+            "summary. Identify the action this CVE enables, the specific resource affected, and any "
+            "conditions required. Assign a downstream capability only if the passage connects this flaw "
+            "to that effect in the affected product, through a first-hand observation, an advisory, or "
+            "a report identifying the underlying observation. An incident outcome involving multiple "
+            "flaws, a list of possible follow-on actions, and a statement about vulnerabilities of this "
+            "class do not establish that connection. Select the narrower set of capabilities actually "
+            "established. Include conditional effects when their conditions and connection are documented. "
+            "A discovery path or title is not proof of authority. Honor publisher corrections to CVE IDs."
         ),
     }
 
