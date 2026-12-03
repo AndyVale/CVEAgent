@@ -124,7 +124,8 @@ The taxonomy constrains the classification space; it does not authorize the agen
 
 Investigation behavior and tools MUST remain independent of the selected classification
 strategy. `search`, `fetch`, `record_evidence`, and `finish_investigation` are available only
-during investigation. Taxonomy routing and classification do not receive web tools.
+during investigation. Taxonomy routing and classification do not receive web tools. They may use
+recorded source provenance to interpret existing citations within the request budget.
 
 ## NVD and external sources
 
@@ -200,8 +201,10 @@ Every assigned label must be supported by evidence.
 
 Evidence must be application-owned and source-grounded. Fetched previews are divided into
 stable passages. The model may select an exact passage ID, an unambiguous document-local number,
-or an approximate anchor that resolves uniquely. Passage references in the finish call are
-promoted automatically. Invalid references discard only the unsupported finding rather than
+or an approximate anchor that resolves uniquely. A single call can select multiple IDs from
+one document. All IDs must resolve before recording, and repeats reuse existing evidence.
+Passage references in the finish call are promoted automatically.
+Invalid references discard only the unsupported finding rather than
 invalidating the complete investigation. Final label decisions reference an evidence ID; the
 application materializes the exact quote and canonical resolved URL.
 

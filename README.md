@@ -381,13 +381,19 @@ guidance to identify the relevant entry or chain stage. Classification marks aff
 citations and can show up to 240 characters from each adjoining passage to clarify the
 subject of the quote. Only the recorded quote can support a label. If the additions exceed
 the initial request allowance, the scanner uses its original evidence selection.
+When selected quotes include a source found through search alone, both scanners can also
+see the titles, discovery paths and NVD reference tags for the selected sources. These help
+evaluate whether each claimed outcome has direct support. This optional context is omitted
+first when the request approaches its token limit. Quotes remain the citable evidence.
 
 Final model decisions reference evidence IDs rather than writing quotes or URLs. The
 application materializes the canonical resolved URL and exact stored passage into the public
 JSON result and preserves the evidence ID. The investigator records every distinct, substantive
 passage that could support a final finding immediately after fetching it and before another tool
-call or finishing. It does not record the NVD description again or duplicate an evidence ID
-already present in the research context. Independently supported attacker actions, vulnerability
+call or finishing. It can select several passages from one document in one call. Each retains
+its own evidence ID and exact quote. An invalid ID rejects the whole batch. The investigator
+reuses existing records, including the NVD description.
+Independently supported attacker actions, vulnerability
 mechanisms, and security-boundary failures remain separate root-cause or exploitation-mechanism
 findings instead of being reduced to impacts. This includes an unauthenticated attacker acting as
 a trusted service. When a source reports conditional code execution, research continues far

@@ -70,6 +70,42 @@ def _annotate_attribution(
     return {}
 
 
+def _source_review(state: InvestigationState, selected: list[EvidenceRecord]) -> dict[str, Any]:
+    """Describe discovery paths when selected quotes include a search-only source."""
+    selected_ids = {item.evidence_id for item in selected}
+    by_source: dict[str, list[str]] = {}
+    for trace in state.provenance.evidence:
+        if trace.evidence_id in selected_ids:
+            by_source.setdefault(trace.source_id, []).append(trace.evidence_id)
+    candidates = {c.candidate_id: c for c in state.provenance.candidates}
+    sources = []
+    has_search_only = False
+    for source in state.provenance.sources:
+        if source.source_id not in by_source:
+            continue
+        origins = [candidates[i] for i in source.candidate_ids if i in candidates]
+        kinds = sorted({c.kind for c in origins})
+        has_search_only |= "web_search" in kinds and "nvd_reference" not in kinds
+        sources.append({
+            "evidence_ids": by_source[source.source_id], "title": source.title,
+            "discovery": kinds, "reference_tags": sorted({tag for c in origins for tag in c.tags}),
+        })
+    if not has_search_only:
+        return {}
+    return {
+        "sources": sources,
+        "instruction": (
+            "Discovery paths describe how sources were found. Judge claims by what the source "
+            "actually documents for this CVE. A vendor, a discoverer or an incident responder "
+            "can give first-hand evidence, including documented conditional effects. For each "
+            "capability, identify the affected resource and what the attacker gains. Distinguish "
+            "a documented gain from a secondary summary listing typical possibilities for a weakness, "
+            "a prerequisite, a severity score, or a later action in a campaign. Respect explicit "
+            "publisher corrections to CVE attribution. Titles and discovery paths are context only."
+        ),
+    }
+
+
 def classification_messages(
     cve: CVERecord,
     state: InvestigationState,
@@ -107,12 +143,21 @@ def classification_messages(
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": original},
     ]
-    if attribution or "evidence_note" in payload:
+    review = _source_review(state, selected)
+    if not (review or attribution or "evidence_note" in payload):
+        return messages, selected
+
+    remaining = budget.plan.expanded_budget - budget.total_tokens
+    input_allowance = min(budget.settings.max_input_tokens_per_request, remaining - budget.settings.max_tokens)
+    if review:
+        payload["source_review"] = review
         messages[1]["content"] = json.dumps(payload, ensure_ascii=False)
-        request_tokens = estimate_tokens({"messages": messages, "response_format": response_format})
-        remaining = budget.plan.expanded_budget - budget.total_tokens
-        input_allowance = min(budget.settings.max_input_tokens_per_request, remaining - budget.settings.max_tokens)
-        if request_tokens > input_allowance:
-            messages[1]["content"] = original
-            return messages, original_evidence
+        if estimate_tokens({"messages": messages, "response_format": response_format}) <= input_allowance:
+            return messages, selected
+        del payload["source_review"]
+
+    messages[1]["content"] = json.dumps(payload, ensure_ascii=False)
+    if estimate_tokens({"messages": messages, "response_format": response_format}) > input_allowance:
+        messages[1]["content"] = original
+        return messages, original_evidence
     return messages, selected

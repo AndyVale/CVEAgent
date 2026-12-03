@@ -14,6 +14,32 @@
   match. All 71 investigation, integration and architecture tests pass. The full suite has
   three existing hybrid expectation failures, reproduced on unmodified HEAD.
 
+- The historical baseline is now in `.data/cve-agent_security.sqlite3`, run 2. Compare
+  the ten fixed positions by CVE ID with `.data/capability-pilot-20261203/runs.sqlite3`.
+  The ordinary VS Code launch selects the security_tasks taxonomy and its 50-case
+  reference. The local pilot settings use a separate database and a 200k budget.
+- Fresh pilot runs at the same model, budget and reference (capability TP/FP/FN,
+  capability F1, overall F1 and total tokens across ten cases):
+  - Baseline: 13/10/6, .619, .676, 1,295,853 tokens (8 classified, 2 partial).
+  - Run 1, explicit capability research: 11/9/8, .564, .656, 1,178,477 (9/1).
+  - Run 2, additional classifier scope prompt: 12/6/7, .649, .710, 1,226,211 (9/1).
+    The experimental prompt patch is stored with the pilot database.
+  - Run 3, explicit research and multi-passage recording: 15/12/4, .652, .685,
+    948,801 (10/0). The agent used batch recording 17 times. Eight of the twelve
+    excess capabilities cited only passages discovered through search, so test giving
+    the classifiers the discovery path alongside the quote. Discovery alone does
+    not establish whether a claim is first-hand.
+  - Run 4, batch recording plus source context for taxonomy decisions: 17/12/2,
+    .708, .747, 1,017,629 (9/1). Coverage reached all 92 labels on all ten cases.
+    It clears the overall floor and falls short of .72 on capabilities. Two recurring
+    sources of excess labels are class-wide effects in secondary reports and outcomes
+    from multi-vulnerability incidents. Keep the original taxonomy and reference.
+- Source context groups existing quote IDs by source and supplies the title, discovery
+  paths and NVD reference tags. These fields are hints about sourcing, never citable
+  evidence. Tight input budgets drop them before dropping existing citation context.
+- Full offline suite after run 4: 441 passed, three pre-existing hybrid expectation
+  failures. End-to-end metrics by CVE are saved in the ignored pilot results.json.
+
 ## Paired security_tasks budget runs (2026-12-03)
 
 - Read the current SQLite database read-only. Runs 1 and 2 have identical CVEs, model,
