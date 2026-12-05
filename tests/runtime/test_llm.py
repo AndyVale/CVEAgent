@@ -52,3 +52,41 @@ def test_empty_provider_diagnostics_redact_configured_key(tmp_path, monkeypatch,
     assert secret not in str(caught.value)
     assert "[REDACTED]" in caplog.text
     assert "[REDACTED]" in str(caught.value)
+
+
+@pytest.mark.parametrize("status, switches", [(401, True), (429, True), (503, False)])
+def test_gemini_key_failover(tmp_path, monkeypatch, status, switches):
+    import httpx
+    import openai
+
+    from cve_agent.core.config import non_secret_settings
+    from cve_agent.runtime.budget import BudgetPlan, TokenBudget
+    from cve_agent.runtime.model import BudgetedModelCall
+
+    config = tmp_path / "config.toml"
+    config.write_text('[runtime]\nendpoint="https://generativelanguage.googleapis.com/v1beta/openai"\nretry_count=0\n')
+    monkeypatch.setenv("API_KEYS", "first-token,first-token, second-token")
+    settings = load_settings(config)
+    assert settings.fallback_api_keys == ("second-token",)
+    assert "second-token" not in str(non_secret_settings(settings))
+    seen = []
+
+    def respond(request):
+        seen.append(request.headers["Authorization"])
+        if len(seen) == 1:
+            return httpx.Response(status, json={"error": {"message": "first-token"}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok", "role": "assistant"}}]})
+
+    with openai.OpenAI(api_key=settings.api_key, max_retries=0,
+                       http_client=httpx.Client(transport=httpx.MockTransport(respond))) as client:
+        call = BudgetedModelCall(settings, client)
+        budget = TokenBudget(BudgetPlan(10000, 10000, 1000, 9000), settings)
+        if switches:
+            for _ in range(2):
+                call("fixture", budget, "classification", messages=[])
+            assert seen == ["Bearer first-token", "Bearer second-token", "Bearer second-token"]
+        else:
+            with pytest.raises(openai.APIStatusError) as caught:
+                call("fixture", budget, "classification", messages=[])
+            assert "first-token" not in str(caught.value)
+            assert seen == ["Bearer first-token"]

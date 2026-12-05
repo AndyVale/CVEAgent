@@ -171,3 +171,35 @@ def test_pipeline_preserves_primary_failure_when_writer_close_also_fails(caplog)
             Pipeline(Source(), Classifier(), Writer()).run(['CVE-OK'], taxonomy)
 
     assert "closing the analysis writer" in caplog.text
+
+
+def test_retry_round_keeps_completed_positions_and_marks_pending(tmp_path, monkeypatch):
+    import httpx
+    import openai
+    from cve_agent.application import pipeline
+
+    path = tmp_path / "retry.sqlite"
+    attempts = []
+    waits = []
+
+    class Intermittent:
+        def classify(self, cve, taxonomy, state, checkpoint=None):
+            attempts.append(cve.cve_id)
+            if cve.cve_id == "A" and attempts.count("A") <= 2:
+                response = httpx.Response(503, request=httpx.Request("POST", "https://fixture.test"))
+                raise openai.InternalServerError("unavailable", response=response, body=None)
+            return ClassificationResult(cve.cve_id, "partial")
+
+    def wait(seconds):
+        waits.append(seconds)
+        with Database(path) as db:
+            assert db.get(1, "A")["status"] == "retry_pending"
+            assert db.get(1, "B")["status"] == "partial"
+
+    monkeypatch.setattr(pipeline.time, "sleep", wait)
+    results = Pipeline(Source(), Intermittent(), Database(path), retry_api_failures=True).run(
+        ["A", "B", "CVE-BAD"], Taxonomy((TaxonomyLabel("X", "X", "test"),))
+    )
+    assert attempts == ["A", "B", "A", "A"]
+    assert waits == [60, 120]
+    assert [r.cve_id for r in results] == ["A", "B", "CVE-BAD"]

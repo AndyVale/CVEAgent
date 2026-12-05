@@ -33,6 +33,7 @@ def create_application(
     web_source: WebSource | None = None,
     classifier: Classifier | None = None,
     database: AnalysisWriter | None = None,
+    retry_api_failures: bool = False,
 ) -> ClassificationApplication:
     """Compose default adapters while retaining injectable boundaries for other UIs."""
     close_resources = None
@@ -46,6 +47,7 @@ def create_application(
         cve_source or NVDClient(settings),
         active_classifier,
         database or Database(settings.database),
+        retry_api_failures=retry_api_failures,
         cwe_resolver=CWECatalogue(settings).resolve,
         run_metadata={"model": settings.model, "settings": non_secret_settings(settings)},
     )

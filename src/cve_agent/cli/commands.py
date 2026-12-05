@@ -24,6 +24,7 @@ from cve_agent.runtime.diagnostics import LogTone, log_extra
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="cve-agent")
+    parser.add_argument("--retry-api-failures", action="store_true", help="retry CVEs blocked by temporary API failures until resolved or interrupted")
     parser.add_argument("--taxonomy", required=True, help="path to taxonomy JSON")
     parser.add_argument("--config", default="config.toml", help="path to TOML configuration")
     parser.add_argument("--verbose", action="store_true", help="log pipeline and agent progress to stderr")
@@ -67,6 +68,7 @@ def run(argv: list[str], *, cve_source: CVESource | None = None, web_source: Web
                 web_source=web_source,
                 classifier=classifier,
                 database=database,
+                retry_api_failures=args.retry_api_failures,
             )
             outcome = application.run(cve_ids, taxonomy, benchmark)
             results = list(outcome.results)

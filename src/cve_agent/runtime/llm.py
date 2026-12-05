@@ -69,7 +69,7 @@ def call_chat_completion(client: OpenAI, settings: Settings, logger: logging.Log
             retry_state.attempt_number,
             settings.llm_retry_count + 1,
             retry_state.next_action.sleep if retry_state.next_action else 0.0,
-            redact_secrets(exception, settings.api_key, settings.tavily_api_key),
+            redact_secrets(exception, settings.api_key, settings.tavily_api_key, *settings.fallback_api_keys),
         )
 
     for attempt in Retrying(
@@ -88,6 +88,7 @@ def call_chat_completion(client: OpenAI, settings: Settings, logger: logging.Log
                     response_summary(response),
                     settings.api_key,
                     settings.tavily_api_key,
+                    *settings.fallback_api_keys,
                 )
                 logger.error(
                     "[%s] LLM provider returned unusable response: %s",

@@ -3,6 +3,10 @@ from __future__ import annotations
 from typing import Any
 from collections.abc import Callable
 import logging
+import time
+import urllib.error
+
+from openai import APIConnectionError, APIStatusError
 from dataclasses import replace
 
 from cve_agent.application.cwe_context import build_cwe_context
@@ -20,7 +24,8 @@ logger = logging.getLogger("cve_agent.pipeline")
 
 
 class Pipeline:
-    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, run_metadata: dict[str, Any] | None = None, cwe_resolver: Callable[[str], dict[str, str]] | None = None):
+    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, retry_api_failures: bool = False, run_metadata: dict[str, Any] | None = None, cwe_resolver: Callable[[str], dict[str, str]] | None = None):
+        self.retry_api_failures = retry_api_failures
         self.cwe_resolver = cwe_resolver or (lambda _identifier: {"status": "unresolved"})
         self.cve_source = cve_source
         self.classifier = classifier
@@ -34,7 +39,8 @@ class Pipeline:
         *,
         progress: AnalysisProgress | None = None,
     ) -> list[ClassificationResult]:
-        results: list[ClassificationResult] = []
+        completed: dict[int, ClassificationResult] = {}
+        pending: list[int] = []
         preflight = getattr(self.classifier, "preflight", None)
         if preflight is not None:
             preflight(taxonomy)
@@ -48,7 +54,8 @@ class Pipeline:
                 settings=dict(self.run_metadata.get("settings", {})),
             )
             try:
-                for input_position, cve_id in enumerate(cve_ids):
+                for input_position, attempt in _scheduled_positions(len(cve_ids), pending):
+                    cve_id = cve_ids[input_position]
                     state = InvestigationState()
                     db.save_investigation(
                         run_id,
@@ -103,12 +110,20 @@ class Pipeline:
                     except PersistenceError:
                         raise
                     except Exception as exc:
+                        if self.retry_api_failures and _temporary_api_failure(exc):
+                            logger.warning("[%s] API failure after CVE attempt %d; queued for retry: %s",
+                                           cve_id, attempt, type(exc).__name__)
+                            db.save_investigation(run_id, input_position, cve_id, "retry_pending", state, error=str(exc))
+                            pending.append(input_position)
+                            continue
                         logger.exception("[%s] investigation failed", cve_id)
                         result = ClassificationResult(cve_id, ClassificationStatus.FAILED, error=str(exc))
 
+                    if attempt > 1:
+                        result.operational["cve_attempts"] = attempt
                     result.operational.setdefault("run_id", run_id)
                     db.save_investigation(run_id, input_position, cve_id, result.status, state, result, result.error)
-                    results.append(result)
+                    completed[input_position] = result
                     logger.info(
                         "[%s] investigation persisted run_id=%d status=%s labels=%d coverage_complete=%s",
                         cve_id,
@@ -124,6 +139,7 @@ class Pipeline:
                             else LogTone.SUCCESS
                         ),
                     )
+                results = [completed[i] for i in range(len(cve_ids))]
                 run_status = "complete" if all(item.status != ClassificationStatus.FAILED for item in results) else "completed_with_failures"
                 db.finish_run(run_id, run_status)
                 logger.info(
@@ -188,3 +204,26 @@ def _log_secondary_failure(
         type(primary).__name__,
         type(secondary).__name__,
     )
+
+def _temporary_api_failure(exc: Exception) -> bool:
+    if isinstance(exc, (APIStatusError, urllib.error.HTTPError)):
+        status = exc.status_code if isinstance(exc, APIStatusError) else exc.code
+        return status in {408, 425, 429, 500, 502, 503, 504}
+    return isinstance(exc, (APIConnectionError, TimeoutError, ConnectionError, urllib.error.URLError))
+
+
+def _scheduled_positions(count: int, pending: list[int]):
+    positions: range | list[int] = range(count)
+    attempt = 1
+    delay = 60
+    while True:
+        for position in positions:
+            yield position, attempt
+        if not pending:
+            return
+        logger.warning("Retrying %d CVE(s) after %d seconds", len(pending), delay)
+        time.sleep(delay)
+        positions = pending.copy()
+        pending.clear()
+        attempt += 1
+        delay = min(900, delay * 2)

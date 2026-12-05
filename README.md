@@ -5,6 +5,24 @@ an arbitrary taxonomy supplied by the user. CWE is supported as one possible tax
 the implementation contains no CWE-specific classification rules. NVD's recorded weakness
 associations are supporting context, independent of the supplied target taxonomy.
 
+## Retry CVEs after a provider outage
+
+Use `--retry-api-failures` to queue a CVE when a temporary LLM or NVD request failure
+escapes the normal request retries. SQLite shows `retry_pending` and the last error.
+The batch processes the other inputs before retrying the pending positions in the
+same run. Each retry starts that CVE's investigation again with a fresh budget.
+The delay between rounds starts at 60 seconds and doubles to a maximum of 15 minutes.
+Rounds continue until the queue is empty or the process is interrupted. Restarting
+the CLI starts a new run. Authentication failures, permanent errors and returned
+classification results (including partial or empty results) keep their usual behavior.
+
+For ordered LLM credential failover, set `API_KEYS` to a comma-separated list in the
+environment. A nonempty list takes precedence over `API_KEY`. The classifier switches
+on HTTP 401/403 or Gemini's explicit invalid-key error and retains the replacement for
+subsequent requests. HTTP 429 also triggers failover after the normal request retries.
+Gemini keys in one project share a quota, so changing keys cannot restore an exhausted
+project quota. After exhausting the list, the classifier keeps the last credential. HTTP 503 uses the provider-outage retry path above.
+
 ## Setup
 
 Sampling settings `runtime.temperature` and `runtime.top_p` are optional. Omit a setting

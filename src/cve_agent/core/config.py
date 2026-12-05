@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import urlsplit
@@ -53,6 +53,7 @@ class Settings:
     finalization_overrun_percent: float = 15.0
     classification_strategy: ClassificationStrategy = ClassificationStrategy.AUTO
     pruning_confidence_threshold: float = 0.8
+    fallback_api_keys: tuple[str, ...] = field(default=(), repr=False)
 
 
 def load_settings(
@@ -71,10 +72,14 @@ def load_settings(
         classification_strategy = ClassificationStrategy(classification.get("strategy", ClassificationStrategy.AUTO.value))
     except ValueError as exc:
         raise ValueError(f"unsupported classification strategy: {classification.get('strategy')!r}") from exc
+    keys = list(dict.fromkeys(
+        key.strip() for key in (os.getenv("API_KEYS") or "").split(",") if key.strip()
+    ))
     settings = Settings(
         model=_text(runtime.get("model", "nvidia/nemotron-3-ultra-550b-a55b:free"), "runtime.model"),
         endpoint=_text(runtime.get("endpoint", "https://openrouter.ai/api/v1"), "runtime.endpoint"),
-        api_key=os.getenv("API_KEY"),
+        api_key=keys[0] if keys else os.getenv("API_KEY"),
+        fallback_api_keys=tuple(keys[1:]),
         max_tokens=parse_integer(runtime.get("max_tokens", 2048), "runtime.max_tokens"),
         temperature=parse_finite_number(runtime["temperature"], "runtime.temperature") if "temperature" in runtime else None,
         top_p=parse_finite_number(runtime["top_p"], "runtime.top_p") if "top_p" in runtime else None,
@@ -236,6 +241,7 @@ def validate_settings(settings: Settings) -> None:
 def non_secret_settings(settings: Settings | Mapping[str, Any]) -> dict[str, object]:
     values = asdict(settings) if isinstance(settings, Settings) else dict(settings)
     values.pop("api_key", None)
+    values.pop("fallback_api_keys", None)
     values.pop("tavily_api_key", None)
     return {
         key: str(value) if isinstance(value, Path) else value

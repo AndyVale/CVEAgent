@@ -4,6 +4,15 @@
 
 HTTP 429 fetches wait 5–60 seconds between attempts and log the delay. Retry-After values above 60 seconds end the fetch. Offline suite: 460 passed, three existing hybrid fixture failures.
 
+## LLM credential failover
+
+- A comma-separated API_KEYS environment variable enables ordered failover. The local Gemini debugger accepts the list through its masked input. Request pacing is shared across keys. Offline tests cover authentication failure, rate limiting, service unavailability and credential reuse.
+
+## Batch retries for transient API failures
+
+- CLI flag `--retry-api-failures` enables deferred retry rounds and is enabled in the local Gemini debugger launch. Pending positions retain their error in SQLite. Process restarts start a new run.
+- Tested repeated 503s, pending-row persistence, input order, a partial result and a terminal error in the same batch. Full offline suite: 452 passed, three known hybrid fixture failures.
+
 ## Tavily retry handling
 
 - Raised web retries to five. Permanent request errors fail immediately. Authentication and quota errors suppress subsequent live searches for the provider instance. Search warnings include HTTP status and retry timing.

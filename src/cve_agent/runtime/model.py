@@ -2,21 +2,25 @@ from __future__ import annotations
 
 from typing import Any
 import logging
+from urllib.parse import urlsplit
 
-from openai import OpenAI
+from openai import APIStatusError, OpenAI
 
 from cve_agent.core.config import Settings
 from cve_agent.runtime.budget import BudgetExceeded, TokenBudget
 from cve_agent.runtime.compatibility import prepare_request
+from cve_agent.runtime.diagnostics import redact_secrets
 from cve_agent.runtime.llm import RequestPacer, call_chat_completion
 from cve_agent.runtime.tokens import estimate_tokens
 
 
 logger = logging.getLogger("cve_agent.agent")
 
+
 class BudgetedModelCall:
     def __init__(self, settings: Settings, client: OpenAI | None = None):
         self.settings = settings
+        self._remaining_keys = iter(settings.fallback_api_keys)
         self.request_pacer = RequestPacer(settings.llm_min_request_interval)
         self.client = client or OpenAI(
             api_key=settings.api_key or "EMPTY",
@@ -52,18 +56,33 @@ class BudgetedModelCall:
             request_max_tokens,
             used_before,
         )
-        response = call_chat_completion(
-            self.client,
-            self.settings,
-            logger,
-            context=context,
-            request_pacer=self.request_pacer,
-            model=self.settings.model,
-            **({"temperature": self.settings.temperature} if self.settings.temperature is not None else {}),
-            **({"top_p": self.settings.top_p} if self.settings.top_p is not None else {}),
-            max_tokens=request_max_tokens,
-            **request,
-        )
+        while True:
+            try:
+                response = call_chat_completion(
+                    self.client,
+                    self.settings,
+                    logger,
+                    context=context,
+                    request_pacer=self.request_pacer,
+                    model=self.settings.model,
+                    **({"temperature": self.settings.temperature} if self.settings.temperature is not None else {}),
+                    **({"top_p": self.settings.top_p} if self.settings.top_p is not None else {}),
+                    max_tokens=request_max_tokens,
+                    **request,
+                )
+                break
+            except APIStatusError as exc:
+                # Preserve the SDK exception type for batch retry decisions.
+                detail = redact_secrets(exc, self.settings.api_key, *self.settings.fallback_api_keys)
+                exc.args = (detail,)
+                exc.message = detail
+                if not _can_switch_key(exc, self.settings.endpoint):
+                    raise
+                next_key = next(self._remaining_keys, None)
+                if next_key is None:
+                    raise
+                self.client = self.client.with_options(api_key=next_key)
+                logger.warning("[%s] switching LLM credential after HTTP %d", context, exc.status_code)
         prompt_before = budget.prompt_tokens
         completion_before = budget.completion_tokens
         budget.record(response, request)
@@ -80,3 +99,22 @@ class BudgetedModelCall:
             finish_reason,
         )
         return response
+
+
+def _can_switch_key(exc: APIStatusError, endpoint: str) -> bool:
+    if exc.status_code in {401, 403, 429}:
+        return True
+    if urlsplit(endpoint).hostname != "generativelanguage.googleapis.com":
+        return False
+    # Google's compatibility endpoint can return a list of RPC errors.
+    items = exc.body if isinstance(exc.body, list) else [exc.body]
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        error = item.get("error", item)
+        if isinstance(error, dict) and any(
+            isinstance(detail, dict) and detail.get("reason") == "API_KEY_INVALID"
+            for detail in error.get("details") or []
+        ):
+            return exc.status_code == 400
+    return False
