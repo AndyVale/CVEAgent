@@ -87,7 +87,7 @@ def load_settings(
         nvd_timeout=parse_finite_number(nvd.get("timeout_seconds", 20), "nvd.timeout_seconds"),
         nvd_retry_count=parse_integer(nvd.get("retry_count", 2), "nvd.retry_count"),
         web_timeout=parse_finite_number(web.get("timeout_seconds", 20), "web.timeout_seconds"),
-        web_retry_count=parse_integer(web.get("retry_count", 2), "web.retry_count"),
+        web_retry_count=parse_integer(web.get("retry_count", 5), "web.retry_count"),
         web_provider=_text(web.get("provider", "tavily"), "web.provider"),
         tavily_base_url=_text(web.get("tavily_base_url", "https://api.tavily.com"), "web.tavily_base_url"),
         tavily_max_results=parse_integer(web.get("tavily_max_results", 5), "web.tavily_max_results"),

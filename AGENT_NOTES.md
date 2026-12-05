@@ -4,6 +4,12 @@
 
 HTTP 429 fetches wait 5–60 seconds between attempts and log the delay. Retry-After values above 60 seconds end the fetch. Offline suite: 460 passed, three existing hybrid fixture failures.
 
+## Tavily retry handling
+
+- Raised web retries to five. Permanent request errors fail immediately. Authentication and quota errors suppress subsequent live searches for the provider instance. Search warnings include HTTP status and retry timing.
+- The archived three-run database contained 215 search quota failures, one HTTP 403 and three duplicate tool calls. At inspection the replacement database contained twelve successful searches and no search errors.
+- Offline suite: 451 passed, three known hybrid fixture failures. The 11 Tavily adapter tests passed.
+
 ## Capability research pilot (2026-12-03)
 
 - Give vulnerability mechanisms and documented capabilities equal priority at research time.

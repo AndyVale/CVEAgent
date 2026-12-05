@@ -510,10 +510,18 @@ schema, so an input limit too small for that fixed context fails before research
 
 ## Web retrieval and cache
 
+The default `[web].retry_count = 5` allows six attempts including the initial request.
 For source fetches that return HTTP 429, the five retry waits are 5, 10, 20, 40 and
 60 seconds. A longer Retry-After (seconds or HTTP date) extends the wait. If it
 exceeds 60 seconds, the fetch returns a rate-limit error so research can continue
 with another source.
+It applies to Tavily search and public-page downloads. Tavily logs the HTTP status and
+retries transient network errors, HTTP 408, 425, 429, 434, 500, 502, 503 and 504.
+It honors `Retry-After` on these HTTP responses. A delay over 60 seconds ends that
+search and the provider retains the server cooldown for subsequent searches.
+After HTTP 401 (invalid key), 432 (plan quota) or 433 (pay-as-you-go cap), that
+provider instance skips further live searches. Restart the run after correcting
+the credential or quota. Cached results and direct page downloads remain available.
 
 The default search provider is Tavily. Set `[web].provider = "none"` to disable search while
 retaining direct fetching of NVD references. NVD and web retries are configured independently.
