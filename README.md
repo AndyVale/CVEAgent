@@ -282,19 +282,6 @@ every case records expected label IDs, a granularity-specific rationale, and its
 Validation rejects missing or unsupported metadata rather than scoring against an unverified
 taxonomy.
 
-The independent [security-task fixture](fixtures/security_tasks/security_tasks_readme.md) adds a
-92-node hierarchy of mechanisms and attacker capabilities after merging redundant descriptions.
-Its [50-case research report](fixtures/security_tasks/classification-notes.md)
-records all supported labels, three concise evidence-linked explanation bullets per CVE,
-conditions and online sources. Use
-`fixtures/security_tasks/taxonomy.json` with its matching `expected-classification.json`; these
-answers are independently researched rather than projected from the original fixtures. The set
-has 180 label selections across 49 nodes after a per-label evidence review, so it does not
-cover the whole taxonomy. The fixture
-README records the six merge groups and the mapping to concise semantic PascalCase IDs.
-Hierarchy remains defined by explicit parent references. No live agent
-evaluation is implied by these expected answers.
-
 `fixtures/flat/taxonomy.json` contains the nine independent root families. It has no parent
 relationships, so the classification step always evaluates its labels exhaustively.
 `fixtures/hierarchical/taxonomy.json` contains the same nine roots and their 30 immediate

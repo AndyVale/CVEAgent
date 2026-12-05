@@ -4,6 +4,10 @@
 
 HTTP 429 fetches wait 5–60 seconds between attempts and log the delay. Retry-After values above 60 seconds end the fetch. Offline suite: 460 passed, three existing hybrid fixture failures.
 
+## Active benchmark
+
+Use the hybrid fixture for the Gemini 50k, 100k and 200k comparison. The security-task fixture has been retired. Earlier entries about it are historical.
+
 ## LLM credential failover
 
 - A comma-separated API_KEYS environment variable enables ordered failover. The local Gemini debugger accepts the list through its masked input. Request pacing is shared across keys. Offline tests cover authentication failure, rate limiting, service unavailability and credential reuse.
@@ -175,7 +179,7 @@ Log4j in hierarchical. Keep source lists and case rationales aligned when adopti
 
 ## Security-task reference and pipeline review (2026-12-01)
 
-- Completed the approved diagnosis in [the saved-run audit](fixtures/security_tasks/saved-run-audit.md), including 50 case judgments, repeat-run differences, evidence locators and prioritized experiments. Only the three fingerprint-compatible runs inside `.data` were scored.
+- Completed the approved diagnosis in the former security-task saved-run audit, including 50 case judgments, repeat-run differences, evidence locators and prioritized experiments. Only the three fingerprint-compatible runs inside `.data` were scored.
 - The full run has 84 TP, 37 FP and 96 FN. Capabilities account for 30 FP and 66 FN. Two proposed source-backed additions (Firefox host identifiers and FreeType renderer execution) yield 85/36/97 at fixed predictions. Six cases remain open on execution specificity or Solr admission semantics. The executable fixture remains the original reference for this review.
 - Checked all 50 report rows against the project evaluator and verified both score tables, SQLite integrity and local links. Offline Python suite: 395 passed, three known failures involving the separate hybrid fixture's projections/multilabel counts. All three pass in a temporary copy with only the hybrid expectations restored from HEAD. No live model run. Next step after review is a paired evidence/attribution replay.
 
