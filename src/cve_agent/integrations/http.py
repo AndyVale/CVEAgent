@@ -1,6 +1,21 @@
 from __future__ import annotations
 
+from email.utils import parsedate_to_datetime
+import time
+
 import httpx
+
+
+def retry_after_seconds(response: httpx.Response) -> float | None:
+    value = response.headers.get("Retry-After", "").strip()
+    if not value:
+        return None
+    try:
+        if value.isascii() and value.isdigit():
+            return float(value)
+        return parsedate_to_datetime(value).timestamp() - time.time()
+    except (ValueError, TypeError, OverflowError):
+        return None
 
 
 class HttpClientSession:

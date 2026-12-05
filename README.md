@@ -510,6 +510,11 @@ schema, so an input limit too small for that fixed context fails before research
 
 ## Web retrieval and cache
 
+For source fetches that return HTTP 429, the five retry waits are 5, 10, 20, 40 and
+60 seconds. A longer Retry-After (seconds or HTTP date) extends the wait. If it
+exceeds 60 seconds, the fetch returns a rate-limit error so research can continue
+with another source.
+
 The default search provider is Tavily. Set `[web].provider = "none"` to disable search while
 retaining direct fetching of NVD references. NVD and web retries are configured independently.
 

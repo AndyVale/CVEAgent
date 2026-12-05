@@ -1,5 +1,9 @@
 # Coding-agent notes
 
+## Source fetch rate limits
+
+HTTP 429 fetches wait 5–60 seconds between attempts and log the delay. Retry-After values above 60 seconds end the fetch. Offline suite: 460 passed, three existing hybrid fixture failures.
+
 ## Capability research pilot (2026-12-03)
 
 - Give vulnerability mechanisms and documented capabilities equal priority at research time.

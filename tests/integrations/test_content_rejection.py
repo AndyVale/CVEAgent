@@ -108,3 +108,28 @@ def test_pdf_rejection_remains_url_scoped(tmp_path):
         assert error.value.url == 'https://fixture.test/report.pdf'
     finally:
         web.close()
+
+
+@pytest.mark.parametrize('header, waits', [
+    (None, [5, 10, 20, 40, 60]),
+    ('invalid', [5, 10, 20, 40, 60]),
+    ('15', [15, 15, 20, 40, 60]),
+    ('Thu, 01 Jan 1970 00:00:15 GMT', [15, 15, 20, 40, 60]),
+    ('120', []),
+])
+def test_rate_limited_fetch_waits_between_attempts(tmp_path, monkeypatch, header, waits):
+    calls, sleeps = [], []
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(429, headers={'Retry-After': header} if header else {})
+
+    monkeypatch.setattr('cve_agent.integrations.web.time.sleep', sleeps.append)
+    monkeypatch.setattr('cve_agent.integrations.http.time.time', lambda: 0)
+    with httpx.Client(transport=httpx.MockTransport(respond)) as http:
+        web = WebClient(replace(settings(tmp_path), web_retry_count=5),
+                        http_client=http, url_policy=public_url_policy())
+        with pytest.raises(FetchFailure) as error:
+            web.fetch('https://fixture.test/report')
+    assert error.value.category == 'rate_limited'
+    assert sleeps == waits
+    assert len(calls) == len(waits) + 1

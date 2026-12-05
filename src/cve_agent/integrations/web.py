@@ -11,7 +11,7 @@ import trafilatura
 from cve_agent.core.config import Settings
 from cve_agent.core.retrieval import FetchFailure
 from cve_agent.core.sources import Document, SearchResult
-from cve_agent.integrations.http import HttpClientSession
+from cve_agent.integrations.http import HttpClientSession, retry_after_seconds
 from cve_agent.integrations.content import _ensure_usable_document_content, _is_text_content_type
 from cve_agent.integrations.web_policy import PublicWebUrlError, PublicWebUrlPolicy
 from cve_agent.runtime.diagnostics import safe_url
@@ -77,7 +77,15 @@ class WebClient:
                 logger.warning("fetch HTTP failure status=%d retryable=%s url=%s", status, retryable, safe_url(url))
                 if not retryable or attempt >= self.settings.web_retry_count:
                     raise
-                time.sleep(0.2 * (2**attempt))
+                if status == 429:
+                    delay = max(min(60, 5 * 2 ** min(attempt, 4)), retry_after_seconds(exc.response) or 0)
+                    if delay > 60:
+                        logger.warning("fetch rate limited: retry delay %.1fs exceeds 60s; ending fetch", delay)
+                        raise
+                    logger.info("fetch rate limited: waiting %.1fs before retry", delay)
+                    time.sleep(delay)
+                else:
+                    time.sleep(0.2 * (2**attempt))
             except httpx.RequestError as exc:
                 logger.warning("fetch network failure type=%s url=%s", type(exc).__name__, safe_url(url))
                 if attempt >= self.settings.web_retry_count:
