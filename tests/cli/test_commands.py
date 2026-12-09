@@ -195,3 +195,35 @@ def test_invalid_cve_and_unreadable_taxonomy_use_input_exit_code(tmp_path, capsy
         "CVE-2024-0001",
     ], cve_source=Source(), web_source=Web(), classifier=Classifier()) == 3
     assert "taxonomy error" in capsys.readouterr().err
+
+
+def test_no_cwe_skips_catalogue_and_omits_assignments_from_agent_context(tmp_path, monkeypatch):
+    import sqlite3
+
+    class EnrichedSource:
+        def get_cve(self, cve_id):
+            return CVERecord(cve_id, "fixture", metadata={
+                "published": "2024-01-01", "nvd_cwe_ids": ["CWE-79"],
+                "nvd_cwe_context": {"text": "previously resolved"},
+            })
+
+    class InspectClassifier(Classifier):
+        def classify(self, cve, taxonomy, state, checkpoint=None):
+            assert cve.metadata == {"published": "2024-01-01"}
+            assert all(event["tool"] != "nvd_cwe_context" for event in state.tool_history)
+            assert state.evidence[0].quote == "fixture"
+            return super().classify(cve, taxonomy, state, checkpoint)
+
+    def unexpected_lookup(*args):
+        raise AssertionError("Unexpected CWE catalogue lookup")
+
+    monkeypatch.setattr("cve_agent.integrations.cwe.CWECatalogue.resolve", unexpected_lookup)
+    config = tmp_path / "config.toml"
+    config.write_text("[storage]\ndatabase = 'results.sqlite'\n")
+    taxonomy = tmp_path / "taxonomy.json"
+    taxonomy.write_text(json.dumps({"labels": [{"id": "CWE-79", "name": "Example", "description": "fixture"}]}))
+    assert run(["--no-cwe", "--config", str(config), "--taxonomy", str(taxonomy), "CVE-2024-0001"],
+               cve_source=EnrichedSource(), classifier=InspectClassifier()) == 0
+    with sqlite3.connect(tmp_path / "results.sqlite") as db:
+        recorded = json.loads(db.execute("SELECT settings_json FROM runs").fetchone()[0])
+    assert recorded["use_nvd_cwe"] is False

@@ -24,7 +24,8 @@ logger = logging.getLogger("cve_agent.pipeline")
 
 
 class Pipeline:
-    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, retry_api_failures: bool = False, run_metadata: dict[str, Any] | None = None, cwe_resolver: Callable[[str], dict[str, str]] | None = None):
+    def __init__(self, cve_source: CVESource, classifier: Classifier, database: AnalysisWriter, *, use_nvd_cwe: bool = True, retry_api_failures: bool = False, run_metadata: dict[str, Any] | None = None, cwe_resolver: Callable[[str], dict[str, str]] | None = None):
+        self.use_nvd_cwe = use_nvd_cwe
         self.retry_api_failures = retry_api_failures
         self.cwe_resolver = cwe_resolver or (lambda _identifier: {"status": "unresolved"})
         self.cve_source = cve_source
@@ -48,10 +49,13 @@ class Pipeline:
         db = database_context.__enter__()
         primary_failure: BaseException | None = None
         try:
+            settings = dict(self.run_metadata.get("settings", {}))
+            if not self.use_nvd_cwe:
+                settings["use_nvd_cwe"] = False
             run_id = db.start_run(
                 taxonomy=taxonomy,
                 model=str(self.run_metadata.get("model", "unknown")),
-                settings=dict(self.run_metadata.get("settings", {})),
+                settings=settings,
             )
             try:
                 for input_position, attempt in _scheduled_positions(len(cve_ids), pending):
@@ -85,7 +89,12 @@ class Pipeline:
                     )
                     try:
                         cve = self.cve_source.get_cve(cve_id)
-                        if "nvd_cwe_ids" in cve.metadata:
+                        if not self.use_nvd_cwe:
+                            metadata = dict(cve.metadata)
+                            metadata.pop("nvd_cwe_ids", None)
+                            metadata.pop("nvd_cwe_context", None)
+                            cve = replace(cve, metadata=metadata)
+                        elif "nvd_cwe_ids" in cve.metadata:
                             cwe_context = build_cwe_context(cve, self.cwe_resolver)
                             cve = replace(cve, metadata={**cve.metadata, "nvd_cwe_context": cwe_context})
                         logger.info("[%s] NVD evidence initialized description_chars=%d references=%d", cve_id, len(cve.description), len(cve.references))

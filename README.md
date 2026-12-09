@@ -656,6 +656,11 @@ behavior checks use Node’s built-in test runner without npm dependencies:
 
 ### Recorded NVD CWE context
 
+By default the agent includes NVD weakness assignments as supporting context.
+Pass `--no-cwe` to skip CWE catalogue lookups and omit those assignments and
+definitions from investigation and classification. The agent still receives the
+NVD description and references. SQLite records `use_nvd_cwe: false` for these runs.
+
 NVD weakness identifiers are normalized to `CWE-<positive integer>`, deduplicated, and
 ordered numerically. Placeholder assignments (`NVD-CWE-noinfo`, `NVD-CWE-Other`) and
 malformed identifiers are excluded. Names and descriptions come from the authoritative

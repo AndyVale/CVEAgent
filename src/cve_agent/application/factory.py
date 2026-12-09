@@ -34,6 +34,7 @@ def create_application(
     classifier: Classifier | None = None,
     database: AnalysisWriter | None = None,
     retry_api_failures: bool = False,
+    use_nvd_cwe: bool = True,
 ) -> ClassificationApplication:
     """Compose default adapters while retaining injectable boundaries for other UIs."""
     close_resources = None
@@ -48,7 +49,8 @@ def create_application(
         active_classifier,
         database or Database(settings.database),
         retry_api_failures=retry_api_failures,
-        cwe_resolver=CWECatalogue(settings).resolve,
+        use_nvd_cwe=use_nvd_cwe,
+        cwe_resolver=CWECatalogue(settings).resolve if use_nvd_cwe else None,
         run_metadata={"model": settings.model, "settings": non_secret_settings(settings)},
     )
     return ClassificationApplication(pipeline, close_resources=close_resources)

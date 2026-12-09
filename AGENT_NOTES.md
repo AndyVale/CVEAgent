@@ -1,5 +1,9 @@
 # Coding-agent notes
 
+## Optional NVD weakness context
+
+The CLI flag `--no-cwe` removes the NVD assignment fields before investigation and skips catalogue resolution. Disabled runs have a distinct SQLite settings fingerprint. Full offline suite: 461 passed, three existing hybrid fixture failures.
+
 ## Source fetch rate limits
 
 HTTP 429 fetches wait 5–60 seconds between attempts and log the delay. Retry-After values above 60 seconds end the fetch. Offline suite: 460 passed, three existing hybrid fixture failures.
